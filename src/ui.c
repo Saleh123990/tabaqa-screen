@@ -1,4 +1,4 @@
-// Tabaa on the printer's own screen: 272x480, Arabic and English.
+// Tabaqa on the printer's own screen: 272x480, Arabic and English.
 #include "ui.h"
 #define VERSION "0.1"
 #include "hw.h"
@@ -12,7 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-LV_FONT_DECLARE(font_small) LV_FONT_DECLARE(font_body) LV_FONT_DECLARE(font_bold) LV_FONT_DECLARE(font_title) LV_FONT_DECLARE(font_huge)
+LV_FONT_DECLARE(font_small) LV_FONT_DECLARE(font_body) LV_FONT_DECLARE(font_bold) LV_FONT_DECLARE(font_title) LV_FONT_DECLARE(font_huge) LV_IMAGE_DECLARE(logo_letter); LV_IMAGE_DECLARE(logo_thread);
 Conf C = {.ar = true, .dark = true, .turn = -1};
 #define tr(a, e) (C.ar ? a : e)
 typedef struct { uint32_t page, card, press, text, soft, main, on_main, gold, sea, red, off; } Pal;
@@ -63,7 +63,9 @@ static void ask(const char *t, const char *more, const char *yes, bool red, void
     O *y = button(c, LV_PCT(100), 54, NULL, yes, 1, on_yes, NULL); if (red) { lv_obj_set_style_bg_color(y, COL(red), 0); lv_obj_set_style_text_color(lv_obj_get_child(y, 0), COL(page), 0); }
     button(c, LV_PCT(100), 48, NULL, tr("تراجع", "Back"), 0, on_no, NULL); }
 
-// --- the pile of layers: Tabaa's mark, and the progress of the print
+// --- the mark: the letter of the name, printed by a nozzle
+static O *logo(O *p) { O *o = box(p, 120, 109); const lv_image_dsc_t *d[] = {&logo_thread, &logo_letter}; for (int i = 0; i < 2; i++) { O *m = lv_image_create(o); lv_image_set_src(m, d[i]); lv_obj_set_style_image_recolor(m, i ? COL(main) : COL(gold), 0); lv_obj_set_style_image_recolor_opa(m, LV_OPA_COVER, 0); } return o; }
+// --- the pile of layers: the progress of the print
 static void draw_stack(lv_event_t *e) {
     O *o = lv_event_get_target(e); lv_layer_t *l = lv_event_get_layer(e); lv_area_t a; lv_obj_get_coords(o, &a); int w = lv_area_get_width(&a), h = lv_area_get_height(&a); bool vase = w > 40; int n = h / (vase ? 8 : 6);
     bool busy = mode == 1 || mode == 2; double p = busy ? (S.layers > 0 ? (double)S.layer / S.layers : S.prog) : 1; int full = (int)(p * n);
@@ -107,7 +109,7 @@ static void home(void) {
         r = flex(body, LV_PCT(100), 44, LV_FLEX_FLOW_ROW, 10); grow(button(r, 10, 44, NULL, tr("ضبط", "Adjust"), 0, on_go, (void *)ADJUST)); grow(button(r, 10, 44, NULL, tr("إلغاء", "Cancel"), 2, do_cancel, NULL));
         return; }
     O *c = flex(body, LV_PCT(100), mode >= 4 ? 230 : 196, LV_FLEX_FLOW_COLUMN, 10); lv_obj_set_flex_align(c, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    U.stack = stack(c, 120, mode >= 4 ? 96 : 112); if (mode >= 4) lv_obj_set_style_opa(U.stack, 110, 0);
+    U.stack = logo(c); if (mode >= 4) lv_obj_set_style_opa(U.stack, 110, 0);
     text(c, &font_title, K->text, mode == 4 ? tr("أتصل بالطابعة", "Connecting") : mode == 5 ? (!strcmp(S.klippy, "startup") ? tr("الطابعة تبدأ", "Starting up") : tr("الطابعة متوقفة", "Printer stopped")) : mode == 3 ? tr("اكتملت الطباعة", "Print finished") : tr("جاهزة للطباعة", "Ready to print"));
     U.msg = text(c, &font_small, K->soft, ""); lv_obj_set_width(U.msg, 240); lv_obj_set_style_text_align(U.msg, LV_TEXT_ALIGN_CENTER, 0); if (mode == 5) { lv_obj_set_style_max_height(U.msg, 64, 0); ltr(U.msg); }
     if (mode == 4) return;
@@ -131,11 +133,11 @@ static void load_files(void) { nfiles = nfiles > 0 ? nfiles : -1; fetch("/server
 static void on_file(lv_event_t *e) { int i = (intptr_t)lv_event_get_user_data(e); if (i >= nfiles) return; snprintf(chosen, sizeof chosen, "%s", files[i].path); go(FILE1); }
 static void on_reload(lv_event_t *e) { (void)e; load_files(); }
 static void files_page(void) {
-    if (nfiles == 0 || nfiles == -2 || nfiles == -1) { O *c = flex(body, LV_PCT(100), 200, LV_FLEX_FLOW_COLUMN, 14); lv_obj_set_flex_align(c, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER); O *t = text(c, &font_body, K->soft, nfiles == -1 ? tr("أقرأ الملفات", "Reading the files") : nfiles ? tr("تعذرت قراءة الملفات", "The files cannot be read") : tr("لا توجد ملفات بعد. أرسل ملفا من تطبيق طبعة أو OrcaSlicer.", "No files yet. Send one from Tabaa or OrcaSlicer.")); lv_obj_set_width(t, 230); lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0); if (nfiles != -1) button(c, 160, 50, LV_SYMBOL_REFRESH, tr("تحديث", "Refresh"), 0, on_reload, NULL); return; }
+    if (nfiles == 0 || nfiles == -2 || nfiles == -1) { O *c = flex(body, LV_PCT(100), 200, LV_FLEX_FLOW_COLUMN, 14); lv_obj_set_flex_align(c, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER); O *t = text(c, &font_body, K->soft, nfiles == -1 ? tr("أقرأ الملفات", "Reading the files") : nfiles ? tr("تعذرت قراءة الملفات", "The files cannot be read") : tr("لا توجد ملفات بعد. أرسل ملفا من تطبيق طبقة أو OrcaSlicer.", "No files yet. Send one from Tabaqa or OrcaSlicer.")); lv_obj_set_width(t, 230); lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0); if (nfiles != -1) button(c, 160, 50, LV_SYMBOL_REFRESH, tr("تحديث", "Refresh"), 0, on_reload, NULL); return; }
     char b[256], d[40]; for (int i = 0; i < nfiles && i < 80; i++) { O *r = card(body, LV_PCT(100), 58); press(r, K->card, on_file, (void *)(intptr_t)i); lv_obj_set_style_pad_hor(r, 14, 0); lv_obj_set_flex_flow(r, LV_FLEX_FLOW_COLUMN); lv_obj_set_flex_align(r, LV_FLEX_ALIGN_CENTER, SIDE, LV_FLEX_ALIGN_START); nice_name(files[i].path, b, sizeof b); one_line(text(r, &font_bold, K->text, b), 220); time_t t = (time_t)files[i].at; struct tm m; localtime_r(&t, &m); strftime(d, sizeof d, "%d/%m/%Y", &m); ltr(text(r, &font_small, K->soft, d)); } }
 static void on_started(cJSON *r, const char *e, void *a) { (void)r; (void)a; if (e) ui_say(e); }
 static void do_print(lv_event_t *e) { (void)e; cJSON *p = cJSON_CreateObject(); cJSON_AddStringToObject(p, "filename", chosen); rpc("printer.print.start", p, on_started, NULL); go(HOME); ui_say(tr("تبدأ الطباعة", "Starting the print")); }
-static void file_page(void) { char b[256]; head(tr("طباعة", "Print"), FILES); O *c = card(body, LV_PCT(100), 150); lv_obj_center(thumb(c, 140, 140)); U.stack = stack(c, 100, 110); lv_obj_center(U.stack); nice_name(chosen, b, sizeof b); U.name = one_line(text(body, &font_bold, K->text, b), 248); lv_label_set_long_mode(U.name, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR); U.layer = text(body, &font_body, K->text, ""); U.msg = text(body, &font_small, K->soft, ""); lv_obj_set_width(U.msg, 248); U.b[0] = button(body, LV_PCT(100), 58, LV_SYMBOL_PLAY, tr("ابدأ الطباعة", "Start printing"), 1, do_print, NULL); }
+static void file_page(void) { char b[256]; head(tr("طباعة", "Print"), FILES); O *c = card(body, LV_PCT(100), 150); lv_obj_center(thumb(c, 140, 140)); U.stack = logo(c); lv_obj_center(U.stack); nice_name(chosen, b, sizeof b); U.name = one_line(text(body, &font_bold, K->text, b), 248); lv_label_set_long_mode(U.name, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR); U.layer = text(body, &font_body, K->text, ""); U.msg = text(body, &font_small, K->soft, ""); lv_obj_set_width(U.msg, 248); U.b[0] = button(body, LV_PCT(100), 58, LV_SYMBOL_PLAY, tr("ابدأ الطباعة", "Start printing"), 1, do_print, NULL); }
 static void file_tick(void) { char a[48], b[128]; link_meta(chosen); need_pic(); show_pic(); if (pic_data && S.thumb[0] && !strcmp(pic_for, S.thumb)) lv_obj_add_flag(U.stack, LV_OBJ_FLAG_HIDDEN); if (S.est > 0) { span(S.est, a, sizeof a); snprintf(b, sizeof b, S.grams > 0 ? tr("%s، %.0f جرام", "%s, %.0f g") : "%s", a, S.grams); put(U.layer, b); } bool ok = mode == 0 || mode == 3; enable(U.b[0], ok); put(U.msg, ok ? tr("تأكد أن السرير فارغ ونظيف.", "Make sure the bed is empty.") : tr("الطابعة مشغولة أو غير جاهزة.", "The printer is busy or not ready.")); }
 
 // --- control
@@ -148,7 +150,7 @@ static void control(void) { O *g = flex(body, LV_PCT(100), LV_SIZE_CONTENT, LV_F
 static void control_tick(void) { bool ok = mode == 0 || mode == 3; for (int i = 0; i < 4; i++) enable(U.b[i], ok && (i != 2 || S.has_mesh)); }
 
 static double step = 10; static void on_step(lv_event_t *e) { static const double v[] = {1, 10, 50}; step = v[(intptr_t)lv_event_get_user_data(e)]; rebuild = true; }
-static void on_move(lv_event_t *e) { const char *d = lv_event_get_user_data(e); if (*d == 'H') gcode("G28"); else gcode("SAVE_GCODE_STATE NAME=tabaa_ui\nG91\nG1 %c%s%g F%d\nRESTORE_GCODE_STATE NAME=tabaa_ui", *d, d[1] == '-' ? "-" : "", step, *d == 'Z' ? 600 : 6000); }
+static void on_move(lv_event_t *e) { const char *d = lv_event_get_user_data(e); if (*d == 'H') gcode("G28"); else gcode("SAVE_GCODE_STATE NAME=tabaqa_ui\nG91\nG1 %c%s%g F%d\nRESTORE_GCODE_STATE NAME=tabaqa_ui", *d, d[1] == '-' ? "-" : "", step, *d == 'Z' ? 600 : 6000); }
 static O *pad(O *p, const char *ic, const char *d, int kind) { O *o = button(p, 58, 58, ic, NULL, kind, on_move, (void *)d); return o; }
 static void move_page(void) { head(tr("تحريك", "Move"), CONTROL); O *r = flex(body, LV_PCT(100), 44, LV_FLEX_FLOW_ROW, 8); static const char *n[][2] = {{"1 مم", "1 mm"}, {"10 مم", "10 mm"}, {"50 مم", "50 mm"}}; static const double v[] = {1, 10, 50}; for (int i = 0; i < 3; i++) grow(button(r, 10, 44, NULL, n[i][!C.ar], step == v[i] ? 3 : 0, on_step, (void *)(intptr_t)i));
     O *a = ltr(box(body, 248, 190)); O *x; U.v[0] = a; x = pad(a, LV_SYMBOL_UP, "Y+", 0); lv_obj_set_pos(x, 61, 2); x = pad(a, LV_SYMBOL_LEFT, "X-", 0); lv_obj_set_pos(x, 0, 64); x = pad(a, LV_SYMBOL_HOME, "H", 1); lv_obj_set_pos(x, 61, 64); x = pad(a, LV_SYMBOL_RIGHT, "X+", 0); lv_obj_set_pos(x, 122, 64); x = pad(a, LV_SYMBOL_DOWN, "Y-", 0); lv_obj_set_pos(x, 61, 126);
@@ -166,7 +168,7 @@ static void mats(bool off) { O *r = flex(body, LV_PCT(100), 50, LV_FLEX_FLOW_ROW
 static void heat_page(void) { head(tr("حرارة", "Heat"), busy() ? HOME : CONTROL); stepper(tr("الفوهة", "Nozzle"), 0, on_heat); stepper(tr("السرير", "Bed"), 1, on_heat); if (!busy()) { text(body, &font_small, K->soft, tr("سخن لنوع الفتيل", "Heat for a filament")); mats(true); } }
 static void heat_tick(void) { char b[48]; double v[][2] = {{S.noz, S.noz_t}, {S.bed, S.bed_t}}; for (int i = 0; i < 2; i++) { if (v[i][1] > 0) snprintf(b, sizeof b, "%.0f / %.0f°", v[i][0], v[i][1]); else snprintf(b, sizeof b, "%.0f°", v[i][0]); put(U.v[i], b); } }
 
-static void on_feed(lv_event_t *e) { if (lv_event_get_user_data(e)) { gcode("SAVE_GCODE_STATE NAME=tabaa_ui\nM83\nG1 E25 F240\nG1 E25 F240\nG1 E20 F180\nRESTORE_GCODE_STATE NAME=tabaa_ui"); ui_say(tr("أدخل الفتيل، تسحبه الطابعة", "Push the filament in; the printer pulls it")); } else { gcode("SAVE_GCODE_STATE NAME=tabaa_ui\nM83\nG1 E8 F240\nG1 E-25 F1800\nG1 E-25 F1200\nG1 E-25 F1200\nRESTORE_GCODE_STATE NAME=tabaa_ui"); ui_say(tr("اسحب الفتيل برفق عندما يتوقف", "Pull the filament out gently when it stops")); } }
+static void on_feed(lv_event_t *e) { if (lv_event_get_user_data(e)) { gcode("SAVE_GCODE_STATE NAME=tabaqa_ui\nM83\nG1 E25 F240\nG1 E25 F240\nG1 E20 F180\nRESTORE_GCODE_STATE NAME=tabaqa_ui"); ui_say(tr("أدخل الفتيل، تسحبه الطابعة", "Push the filament in; the printer pulls it")); } else { gcode("SAVE_GCODE_STATE NAME=tabaqa_ui\nM83\nG1 E8 F240\nG1 E-25 F1800\nG1 E-25 F1200\nG1 E-25 F1200\nRESTORE_GCODE_STATE NAME=tabaqa_ui"); ui_say(tr("اسحب الفتيل برفق عندما يتوقف", "Pull the filament out gently when it stops")); } }
 static void filament(void) { head(tr("فتيل", "Filament"), CONTROL); text(body, &font_small, K->soft, tr("1. اختر الفتيل الذي في الطابعة", "1. Choose the filament in the printer")); mats(false); stepper(tr("الفوهة", "Nozzle"), 0, on_heat); U.msg = text(body, &font_small, K->soft, ""); O *r = flex(body, LV_PCT(100), 58, LV_FLEX_FLOW_ROW, 10); U.b[0] = grow(button(r, 10, 58, LV_SYMBOL_DOWN, tr("تحميل", "Load"), 1, on_feed, (void *)1)); U.b[1] = grow(button(r, 10, 58, LV_SYMBOL_UP, tr("إخراج", "Unload"), 0, on_feed, NULL)); }
 static void filament_tick(void) { char b[48]; snprintf(b, sizeof b, S.noz_t > 0 ? "%.0f / %.0f°" : "%.0f°", S.noz, S.noz_t); put(U.v[0], b); bool hot = S.noz_t >= 180 && S.noz > S.noz_t - 8, ok = (mode == 0 || mode == 3) && hot; enable(U.b[0], ok); enable(U.b[1], ok); put(U.msg, hot ? tr("2. الفوهة جاهزة", "2. The nozzle is ready") : tr("2. انتظر حتى تسخن الفوهة", "2. Wait until the nozzle is hot")); }
 
@@ -183,7 +185,7 @@ static void ask_restart(lv_event_t *e) { (void)e; if (busy()) { ui_say(tr("لا 
 static void settings(void) { char b[64]; pair("اللغة / Language", "العربية", "English", C.ar, 0); pair(tr("السمة", "Theme"), tr("داكنة", "Dark"), tr("فاتحة", "Light"), C.dark, 2);
     text(body, &font_small, K->soft, tr("عنوان الطابعة في الشبكة", "Address on the network")); address(b, sizeof b); O *c = card(body, LV_PCT(100), 50); O *t = text(c, &font_bold, K->text, b); if (b[0] >= '0' && b[0] <= '9') ltr(t); lv_obj_center(t);
     button(body, LV_PCT(100), 50, LV_SYMBOL_LOOP, tr("تدوير الشاشة", "Turn the screen"), 0, on_set, (void *)4); button(body, LV_PCT(100), 50, LV_SYMBOL_REFRESH, tr("إعادة تشغيل Klipper", "Restart Klipper"), 0, ask_restart, NULL);
-    t = text(body, &font_small, K->soft, tr("طبعة للشاشة " VERSION "\nمبنية بمكتبة LVGL وخط Alexandria", "Tabaa Screen " VERSION "\nMade with LVGL and the Alexandria font")); lv_obj_set_width(t, 248); }
+    t = text(body, &font_small, K->soft, tr("طبقة للشاشة " VERSION "\nمبنية بمكتبة LVGL وخط Alexandria", "Tabaqa Screen " VERSION "\nMade with LVGL and the Alexandria font")); lv_obj_set_width(t, 248); }
 
 // --- frame
 static void yes_halt(void) { rpc("printer.emergency_stop", NULL, NULL, NULL); }

@@ -6,7 +6,7 @@ def ctl(k=None, f=None, v=None): return json.loads(urllib.request.urlopen(f"http
 bad = 0
 def want(name, *lines):
     global bad, seen; l = ctl(); got = l[seen:]; seen = len(l); ok = got == list(lines); bad += not ok; print("ok  " if ok else "BAD ", name, "" if ok else f"got {got}")
-srv = fake(); seen = 0; n = f"a{P}"; G = lambda s: "SAVE_GCODE_STATE NAME=tabaa_ui\n" + s + "\nRESTORE_GCODE_STATE NAME=tabaa_ui"
+srv = fake(); seen = 0; n = f"a{P}"; G = lambda s: "SAVE_GCODE_STATE NAME=tabaqa_ui\n" + s + "\nRESTORE_GCODE_STATE NAME=tabaqa_ui"
 try:
     u = Ui({"arabic": False, "dark": True, "turn": 0}, port=P, cmd=CMD, name=n); u.wait(1500)
     u.tap(170, 450).tap(70, 95); u.tap(41, 249); want("move before homing is refused"); u.tap(102, 249).wait(300); want("home", "G28")

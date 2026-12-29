@@ -8,7 +8,7 @@ class Ui:
         s.w, s.h, s.bits, s.n = w, h, bits, []; s.fb = O / f"{name}.fb"; s.conf = O / f"{name}.json"
         s.fb.unlink(missing_ok=True); s.conf.unlink(missing_ok=True)
         if conf is not None: s.conf.write_text(json.dumps(conf))
-        s.err = open(O / f"{name}.log", "w"); s.p = subprocess.Popen([*(cmd or [R / "build/pc/tabaa-screen"]), "--conf", s.conf, "--fb", s.fb, "--test", f"{w}x{h}x{bits}", "--port", str(port)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=s.err, text=True)
+        s.err = open(O / f"{name}.log", "w"); s.p = subprocess.Popen([*(cmd or [R / "build/pc/tabaqa-screen"]), "--conf", s.conf, "--fb", s.fb, "--test", f"{w}x{h}x{bits}", "--port", str(port)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=s.err, text=True)
     def do(s, t):
         s.p.stdin.write(t + "\n"); s.p.stdin.flush()
         while (l := s.p.stdout.readline()) and l != "ok\n": print(l, end="")

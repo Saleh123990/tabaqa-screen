@@ -1,4 +1,4 @@
-// tabaa-screen [--conf file] [--host 127.0.0.1] [--port 7125] [--fb /dev/fb0] [--test WxHxBITS]
+// tabaqa-screen [--conf file] [--host 127.0.0.1] [--port 7125] [--fb /dev/fb0] [--test WxHxBITS]
 // With --test the picture goes to a plain file and touches come from standard input: "tap x y", "drag x y x y", "wait ms".
 #include "hw.h"
 #include "link.h"
@@ -11,7 +11,7 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
-static const char *conf = "/usr/data/tabaa-screen/conf.json";
+static const char *conf = "/usr/data/tabaqa-screen/conf.json";
 static uint32_t ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000u + t.tv_nsec / 1000000; }
 void conf_save(void) { char tmp[300]; snprintf(tmp, sizeof tmp, "%s.new", conf); FILE *f = fopen(tmp, "w"); if (!f) return; fprintf(f, "{\"arabic\": %s, \"dark\": %s, \"turn\": %d}\n", C.ar ? "true" : "false", C.dark ? "true" : "false", C.turn); if (!fclose(f)) rename(tmp, conf); }
 static void conf_load(void) { char b[512] = ""; FILE *f = fopen(conf, "r"); if (!f) return; size_t n = fread(b, 1, sizeof b - 1, f); fclose(f); cJSON *j = cJSON_ParseWithLength(b, n), *x; if ((x = cJSON_GetObjectItem(j, "arabic"))) C.ar = cJSON_IsTrue(x); if ((x = cJSON_GetObjectItem(j, "dark"))) C.dark = cJSON_IsTrue(x); if (cJSON_IsNumber(x = cJSON_GetObjectItem(j, "turn"))) C.turn = x->valueint & 3; cJSON_Delete(j); }
