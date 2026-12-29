@@ -24,19 +24,32 @@ static void flush(lv_display_t *d, const lv_area_t *a, uint8_t *px) {
     }
     lv_display_flush_ready(d);
 }
+// Resistive glass (the KE's ns2009) gives raw numbers: /etc/pointercal, which the printer's own interface uses too, turns them into places on
+// the glass. Its first and last samples of a touch are often wild, so a place counts only when another sample follows it.
+static double cal[7]; static bool calibrated;
+static void find_cal(const char *p) { FILE *f = fopen(p, "r"); if (!f) return; calibrated = fscanf(f, "%lf %lf %lf %lf %lf %lf %lf", cal, cal + 1, cal + 2, cal + 3, cal + 4, cal + 5, cal + 6) == 7 && cal[6] != 0; fclose(f); }
+static void place(double rx, double ry) { // raw numbers -> a place on the glass -> a place on the upright page
+    double x, y; if (calibrated) { x = (cal[0] * rx + cal[1] * ry + cal[2]) / cal[6]; y = (cal[3] * rx + cal[4] * ry + cal[5]) / cal[6]; } else { x = (rx - minx) * (W - 1) / (maxx - minx); y = (ry - miny) * (H - 1) / (maxy - miny); }
+    x = x < 0 ? 0 : x > W - 1 ? W - 1 : x; y = y < 0 ? 0 : y > H - 1 ? H - 1 : y;
+    tx = turn == 0 ? x : turn == 1 ? y : turn == 2 ? W - 1 - x : H - 1 - y; ty = turn == 0 ? y : turn == 1 ? W - 1 - x : turn == 2 ? H - 1 - y : x; }
 static void read_touch(lv_indev_t *i, lv_indev_data_t *d) { (void)i;
-    static int rx, ry; struct input_event e;
-    if (touch >= 0) { while (read(touch, &e, sizeof e) == sizeof e) {
-            if (e.type == EV_ABS) { if (e.code == ABS_X || e.code == ABS_MT_POSITION_X) rx = e.value; else if (e.code == ABS_Y || e.code == ABS_MT_POSITION_Y) ry = e.value; else if (e.code == ABS_MT_TRACKING_ID) down = e.value >= 0; }
-            else if (e.type == EV_KEY && e.code == BTN_TOUCH) down = e.value; }
-        int x = (long)(rx - minx) * (W - 1) / (maxx - minx), y = (long)(ry - miny) * (H - 1) / (maxy - miny);
-        tx = turn == 0 ? x : turn == 1 ? y : turn == 2 ? W - 1 - x : H - 1 - y; ty = turn == 0 ? y : turn == 1 ? W - 1 - x : turn == 2 ? H - 1 - y : x; }
+    static int rx, ry, n; static double fx, fy, px, py; static bool finger, owed; struct input_event e; ssize_t got = 0;
+    if (touch >= 0) { while (!owed && (got = read(touch, &e, sizeof e)) == sizeof e) {
+            if (e.type == EV_ABS) { if (e.code == ABS_X || e.code == ABS_MT_POSITION_X) rx = e.value; else if (e.code == ABS_Y || e.code == ABS_MT_POSITION_Y) ry = e.value; else if (e.code == ABS_MT_TRACKING_ID) finger = e.value >= 0; }
+            else if (e.type == EV_KEY && e.code == BTN_TOUCH) finger = e.value;
+            else if (e.type == EV_SYN && e.code == SYN_REPORT) {
+                if (!finger) { if (down) owed = true; n = 0; } // LVGL must see the press before the release, however short the touch was
+                else if (!calibrated) { place(rx, ry); down = true; }
+                else if (++n >= 2) { if (n == 2) { fx = rx; fy = ry; } else { px = fx; py = fy; fx += (rx - fx) * .6; fy += (ry - fy) * .6; place(px, py); down = true; } } } }
+        d->point.x = tx; d->point.y = ty; d->state = down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+        static bool told; if (owed && (told || !down)) { d->state = LV_INDEV_STATE_RELEASED; down = false; owed = told = false; d->continue_reading = true; } else if (owed) { told = true; d->continue_reading = true; } else told = down;
+        return; }
     d->point.x = tx; d->point.y = ty; d->state = down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
 void hw_touch(bool d, int x, int y) { down = d; tx = x; ty = y; }
 static void find_touch(void) { for (int i = 0; i < 16; i++) { char p[40]; snprintf(p, sizeof p, "/dev/input/event%d", i); int f = open(p, O_RDONLY | O_NONBLOCK | O_CLOEXEC); if (f < 0) continue;
         struct input_absinfo x, y; int mt = !ioctl(f, EVIOCGABS(ABS_MT_POSITION_X), &x) && x.maximum > 0; int cx = mt ? ABS_MT_POSITION_X : ABS_X, cy = mt ? ABS_MT_POSITION_Y : ABS_Y;
-        if (!ioctl(f, EVIOCGABS(cx), &x) && !ioctl(f, EVIOCGABS(cy), &y) && x.maximum > x.minimum && y.maximum > y.minimum) { touch = f; minx = x.minimum; maxx = x.maximum; miny = y.minimum; maxy = y.maximum; printf("touch %s x %d..%d y %d..%d\n", p, minx, maxx, miny, maxy); return; }
+        if (!ioctl(f, EVIOCGABS(cx), &x) && !ioctl(f, EVIOCGABS(cy), &y) && x.maximum > x.minimum && y.maximum > y.minimum) { touch = f; if (!mt) find_cal("/etc/pointercal"); minx = x.minimum; maxx = x.maximum; miny = y.minimum; maxy = y.maximum; printf("touch %s x %d..%d y %d..%d\n", p, minx, maxx, miny, maxy); return; }
         close(f); } }
 static void find_light(void) { DIR *d = opendir("/sys/class/backlight"); struct dirent *e; while (d && (e = readdir(d))) if (e->d_name[0] != '.') { snprintf(light, sizeof light, "/sys/class/backlight/%.200s/brightness", e->d_name); FILE *f = fopen(light, "r"); if (!f || fscanf(f, "%d", &full) != 1 || full <= 0) light[0] = 0; if (f) fclose(f); } if (d) closedir(d); }
 bool hw_can_sleep(void) { return light[0] != 0; }

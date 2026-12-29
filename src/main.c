@@ -27,7 +27,7 @@ int main(int n, char **v) {
     signal(SIGPIPE, SIG_IGN); setvbuf(stdout, NULL, _IOLBF, 0); if (t && sscanf(t, "%dx%dx%d", &w, &h, &bits) != 3) return 2;
     lv_init(); lv_tick_set_cb(ms); conf_load();
     if (!hw_start(fb, w, h, bits, C.turn < 0 ? 0 : C.turn)) return 1;
-    if (C.turn < 0) { C.turn = lv_display_get_horizontal_resolution(NULL) > lv_display_get_vertical_resolution(NULL); hw_turn(C.turn); } // stand upright on a lying screen
+    if (C.turn < 0) { C.turn = lv_display_get_horizontal_resolution(NULL) > lv_display_get_vertical_resolution(NULL) ? 3 : 0; hw_turn(C.turn); } // stand upright on a lying screen; 3 is how the KE is mounted
     link_error = ui_say; link_start(host, port); ui_start();
     if (t) test(); else for (;;) spin(1000);
 }
