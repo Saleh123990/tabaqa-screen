@@ -1,13 +1,23 @@
 <p align="center"><img src="docs/logo/screen.svg" width="120" alt=""></p>
-<h1 align="center">طبقة للشاشة · Tabaqa Screen</h1>
+<h1 align="center">طبقة للشاشة · Tabaqa Screen (Beta)</h1>
 
 <p align="center">واجهة عربية وإنجليزية، رأسية، لشاشة الطابعة ثلاثية الأبعاد<br>An upright Arabic and English interface for your 3D printer's touchscreen</p>
 
 ![](docs/screens.png)
 
 > [!WARNING]
-> **نسخة أولى.** جُرّبت على طابعة Ender-3 V3 KE واحدة فقط (نظام 1.1.0.17)، وطبعت بها قطعة كاملة. خذ نسخة احتياطية من إعداداتك قبل التثبيت.
-> **An early version.** Tried on a single Ender-3 V3 KE (firmware 1.1.0.17), with one small print from start to finish. Back up your settings before you install it.
+> **نسخة تجريبية (Beta).** جُرّبت على طابعة Ender-3 V3 KE واحدة فقط (نظام 1.1.0.17)، وطبعت بها قطعة صغيرة كاملة. قد تجد فيها أخطاء.
+> - خذ نسخة احتياطية من إعدادات طابعتك قبل التثبيت.
+> - لا تترك الطابعة تعمل وحدها وأنت تجرّبها، وابق قريبا من زر الكهرباء.
+> - لا تثبّتها على طابعة من نوع آخر.
+> - الاستخدام على مسؤوليتك، وبلا أي ضمان.
+
+> [!WARNING]
+> **Beta.** Tried on a single Ender-3 V3 KE (firmware 1.1.0.17), with one small print from start to finish. Expect mistakes.
+> - Back up your printer's settings before you install it.
+> - Do not leave the printer alone while you try it, and stay near the power switch.
+> - Do not install it on any other printer model.
+> - You use it at your own risk, without any warranty.
 
 ## بالعربية
 
@@ -51,7 +61,7 @@ It adds `/usr/data/tabaqa-screen` and `/etc/init.d/S99tabaqa`. None of Creality'
     venv/bin/python tools/build.py pc      # for this computer, with sanitizers
     venv/bin/python tools/build.py ke      # out/tabaqa-screen, one static file for the printer
 
-`test/wifi.py` tries the Wi-Fi pages against a pretend wpa_supplicant. `test/actions.py` presses every button against a pretend printer and compares the exact G-code. It uses `tools/fake_printer.py` of the Android app, looked for in `~/Projects/printer-app`.
+`test/wifi.py` tries the Wi-Fi pages against a pretend wpa_supplicant. `test/actions.py` presses every button against a pretend printer and compares the exact G-code. They use `tools/fake_printer.py` of the Tabaqa Android app, looked for in `~/Projects/printer-app`; that app is not published yet.
 
 ## الرخصة / Licence
 

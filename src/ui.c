@@ -1,6 +1,6 @@
 // Tabaqa on the printer's own screen: 272x480, Arabic and English.
 #include "ui.h"
-#define VERSION "0.3.2"
+#define VERSION "0.3.2 beta"
 #include "hw.h"
 #include "link.h"
 #include "lvgl.h"
