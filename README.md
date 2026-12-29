@@ -6,8 +6,8 @@
 ![](docs/screens.png)
 
 > [!WARNING]
-> **لم تُجرّب بعد على طابعة حقيقية.** اختُبرت على الكمبيوتر وعلى محاكٍ لمعالج الطابعة فقط، ولا توجد أداة تثبيت حتى الآن.
-> **Not yet tried on a real printer.** Tested on a computer and an emulated printer processor only. There is no installer yet.
+> **نسخة أولى.** جُرّبت على طابعة Ender-3 V3 KE واحدة فقط (نظام 1.1.0.17). خذ نسخة احتياطية من إعداداتك قبل التثبيت.
+> **An early version.** Tried on a single Ender-3 V3 KE (firmware 1.1.0.17). Back up your settings before you install it.
 
 ## بالعربية
 
@@ -17,17 +17,31 @@
 
 **ما تحتاجه:** طابعة Ender-3 V3 KE مفتوحة الصلاحيات (root) وعليها Moonraker.
 
-**ما ستفقده من واجهة Creality:** إعداد الواي فاي من الشاشة، والسحابة، والفحص الذاتي.
+**ما ستفقده من واجهة Creality:** السحابة والفحص الذاتي. وتستطيع فتح واجهتها في أي وقت من صفحة الإعدادات.
 
-**التثبيت:** تضاف الخطوات هنا، مع طريقة إرجاع الواجهة الأصلية، بعد التجربة على طابعة حقيقية.
+**التثبيت:** والطابعة واقفة عن الطباعة، ومن جهاز فيه Linux:
+
+    HOST=192.168.1.50 tools/install.sh           # عنوان طابعتك
+    HOST=192.168.1.50 tools/install.sh remove    # الإزالة وإرجاع واجهة Creality
+
+لا يتغير أي ملف من ملفات Creality، وإذا تعطلت طبقة ثلاث مرات ترجع الواجهة الأصلية وحدها.
+
+**من خارج البيت (اختياري):** `tools/tailscale.sh` يضع Tailscale على الطابعة نفسها، فتصل إليها من أجهزتك أنت فقط. غيّر كلمة مرور root المعروفة قبل ذلك.
 
 ## English
 
 **What it is.** A replacement for the screen interface of the Ender-3 V3 KE. It draws straight to the screen with LVGL and talks to Moonraker on the printer itself. Klipper is not changed.
 
-**You need** a rooted Ender-3 V3 KE with Moonraker. **You lose** Creality's own Wi-Fi setup, cloud and self-test pages.
+**You need** a rooted Ender-3 V3 KE with Moonraker. **You lose** Creality's cloud and self-test pages; its interface can still be opened from the settings page.
 
-**Installing.** The steps, and the way back to the original interface, are added here once it has run on a real printer.
+**Installing**, while the printer is not printing, from a Linux computer:
+
+    HOST=192.168.1.50 tools/install.sh           # your printer's address
+    HOST=192.168.1.50 tools/install.sh remove    # takes it off and gives the screen back to Creality
+
+It adds `/usr/data/tabaqa-screen` and `/etc/init.d/S99tabaqa`. None of Creality's files is changed, and after three crashes in a row the original interface comes back by itself.
+
+**From anywhere (optional).** Download the official `mipsle` build of Tailscale, then `HOST=… tools/tailscale.sh <its folder>` puts it on the printer itself. Only your own devices can reach it, but they reach everything on it, SSH included: change the well-known root password first.
 
 ### Build and test
 
@@ -37,7 +51,7 @@
     venv/bin/python tools/build.py pc      # for this computer, with sanitizers
     venv/bin/python tools/build.py ke      # out/tabaqa-screen, one static file for the printer
 
-`test/actions.py` presses every button against a pretend printer and compares the exact G-code. It uses `tools/fake_printer.py` of the Android app, looked for in `~/Projects/printer-app`.
+`test/wifi.py` tries the Wi-Fi pages against a pretend wpa_supplicant. `test/actions.py` presses every button against a pretend printer and compares the exact G-code. It uses `tools/fake_printer.py` of the Android app, looked for in `~/Projects/printer-app`.
 
 ## الرخصة / Licence
 

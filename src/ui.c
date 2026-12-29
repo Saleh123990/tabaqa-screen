@@ -1,9 +1,11 @@
 // Tabaqa on the printer's own screen: 272x480, Arabic and English.
 #include "ui.h"
-#define VERSION "0.2"
+#define VERSION "0.3"
 #include "hw.h"
 #include "link.h"
 #include "lvgl.h"
+#include "src/misc/lv_text_ap.h"
+#include "wifi.h"
 #include <arpa/inet.h>
 #include <ifaddrs.h>
 #include <math.h>
@@ -22,7 +24,7 @@ static const Pal *K = &DARK;
 #define COL(x) lv_color_hex(K->x)
 #define SIDE (C.ar ? LV_FLEX_ALIGN_END : LV_FLEX_ALIGN_START) // where a column's lines begin: LVGL mirrors rows, not columns
 typedef lv_obj_t O;
-enum { HOME, FILES, CONTROL, SETTINGS, MOVE, HEAT, FILAMENT, ADJUST, FILE1 };
+enum { HOME, FILES, CONTROL, SETTINGS, MOVE, HEAT, FILAMENT, ADJUST, FILE1, WIFI, NET };
 static int page, mode, rev = -1; static bool rebuild = true; static O *top, *body, *nav, *toast; static lv_timer_t *toast_t;
 static struct { O *dot, *word, *pct, *left, *end, *name, *layer, *noz, *noz_t, *bed, *bed_t, *stack, *thumb, *v[4], *b[4], *msg; } U;
 
@@ -184,21 +186,54 @@ static void pair(const char *t, const char *a, const char *b, bool first, int k)
 static void address(char *b, size_t n) { struct ifaddrs *a, *i; snprintf(b, n, "%s", tr("غير متصلة بالشبكة", "Not on the network")); if (getifaddrs(&a)) return; for (i = a; i; i = i->ifa_next) if (i->ifa_addr && i->ifa_addr->sa_family == AF_INET && !(i->ifa_flags & IFF_LOOPBACK) && (i->ifa_flags & IFF_RUNNING) && strncmp(i->ifa_name, "tailscale", 9)) { inet_ntop(AF_INET, &((struct sockaddr_in *)i->ifa_addr)->sin_addr, b, n); break; } freeifaddrs(a); }
 static void ask_restart(lv_event_t *e) { (void)e; if (busy()) { ui_say(tr("لا يمكن أثناء الطباعة", "Not while printing")); return; } do_restart(e); }
 static void yes_stock(void) { conf_save(); _exit(10); } // boot/run.sh answers 10 with Creality's interface
-static void ask_stock(lv_event_t *e) { (void)e; if (busy()) { ui_say(tr("لا يمكن أثناء الطباعة", "Not while printing")); return; } ask(tr("فتح واجهة Creality؟", "Open Creality's interface?"), tr("مفيدة لتغيير الواي فاي. ترجع طبقة عندما تطفئ الطابعة وتشغلها.", "Useful to change the Wi-Fi. Tabaqa is back after you switch the printer off and on."), tr("افتحها", "Open it"), false, yes_stock); }
-static void settings(void) { char b[64]; pair("اللغة / Language", "العربية", "English", C.ar, 0); pair(tr("السمة", "Theme"), tr("داكنة", "Dark"), tr("فاتحة", "Light"), C.dark, 2);
-    text(body, &font_small, K->soft, tr("عنوان الطابعة في الشبكة", "Address on the network")); address(b, sizeof b); O *c = card(body, LV_PCT(100), 50); O *t = text(c, &font_bold, K->text, b); if (b[0] >= '0' && b[0] <= '9') ltr(t); lv_obj_center(t);
-    button(body, LV_PCT(100), 50, LV_SYMBOL_LOOP, tr("تدوير الشاشة", "Turn the screen"), 0, on_set, (void *)4); button(body, LV_PCT(100), 50, LV_SYMBOL_REFRESH, tr("إعادة تشغيل Klipper", "Restart Klipper"), 0, ask_restart, NULL); button(body, LV_PCT(100), 50, LV_SYMBOL_WIFI, tr("واجهة Creality", "Creality's interface"), 0, ask_stock, NULL);
-    t = text(body, &font_small, K->soft, tr("طبقة للشاشة " VERSION "\nمبنية بمكتبة LVGL وخط Alexandria", "Tabaqa Screen " VERSION "\nMade with LVGL and the Alexandria font")); lv_obj_set_width(t, 248); }
+static void ask_stock(lv_event_t *e) { (void)e; if (busy()) { ui_say(tr("لا يمكن أثناء الطباعة", "Not while printing")); return; } ask(tr("فتح واجهة Creality؟", "Open Creality's interface?"), tr("ترجع طبقة عندما تطفئ الطابعة وتشغلها.", "Tabaqa is back after you switch the printer off and on."), tr("افتحها", "Open it"), false, yes_stock); }
+
+static Net net; static char pass[72];
+static void on_net(lv_event_t *e) { int i = (intptr_t)lv_event_get_user_data(e); if (i >= W.count || W.joining[0]) return; net = W.n[i]; pass[0] = 0; if (net.lock == OTHER) ui_say(tr("نوع حماية هذه الشبكة غير مدعوم", "This network's kind of security is not supported")); else go(NET); }
+static void on_scan(lv_event_t *e) { (void)e; wifi_scan(); ui_say(tr("أبحث عن الشبكات", "Looking for networks")); }
+static void bars(O *p, int dbm) { O *r = ltr(flex(p, 22, 20, LV_FLEX_FLOW_ROW, 2)); lv_obj_set_flex_align(r, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END); for (int i = 0; i < 4; i++) { O *b = box(r, 4, 5 + i * 5); lv_obj_set_style_radius(b, 2, 0); lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0); lv_obj_set_style_bg_color(b, dbm > -85 + i * 10 || !i ? COL(main) : COL(off), 0); } }
+static void wifi_page(void) { head(tr("الواي فاي", "Wi-Fi"), SETTINGS);
+    if (W.joining[0] || !W.count) { char b[128]; snprintf(b, sizeof b, tr("أتصل بشبكة\n%s", "Connecting to\n%s"), W.joining); O *t = text(body, &font_body, K->soft, W.joining[0] ? b : W.there ? tr("أبحث عن الشبكات", "Looking for networks") : tr("لا يمكن الوصول إلى الواي فاي في هذه الطابعة", "This printer's Wi-Fi cannot be reached")); lv_obj_set_width(t, 248); lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0); lv_obj_set_style_pad_ver(t, 60, 0); }
+    else for (int i = 0; i < W.count; i++) { const Net *n = &W.n[i]; O *r = card(body, LV_PCT(100), 58); press(r, K->card, on_net, (void *)(intptr_t)i); lv_obj_set_style_pad_hor(r, 14, 0); lv_obj_set_style_pad_column(r, 10, 0); lv_obj_set_flex_flow(r, LV_FLEX_FLOW_ROW); lv_obj_set_flex_align(r, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER); if (n->now) { lv_obj_set_style_border_width(r, 2, 0); lv_obj_set_style_border_color(r, COL(gold), 0); }
+        O *c = grow(flex(r, 10, 44, LV_FLEX_FLOW_COLUMN, 2)); lv_obj_set_flex_align(c, LV_FLEX_ALIGN_CENTER, SIDE, LV_FLEX_ALIGN_START); one_line(text(c, &font_bold, K->text, n->name), 180); text(c, &font_small, n->now ? K->gold : K->soft, n->now ? tr("متصلة", "Connected") : n->id >= 0 ? tr("محفوظة", "Saved") : n->lock == OPEN ? tr("مفتوحة بلا كلمة مرور", "Open, no password") : n->lock == PASS ? tr("تحتاج كلمة مرور", "Needs a password") : tr("غير مدعومة", "Not supported")); bars(r, n->dbm); }
+    if (!W.joining[0]) button(body, LV_PCT(100), 50, LV_SYMBOL_REFRESH, tr("ابحث مرة أخرى", "Search again"), 0, on_scan, NULL); }
+static void joined(const char *name, bool good) { char b[160]; snprintf(b, sizeof b, good ? tr("اتصلت بشبكة %s", "Connected to %s") : tr("لم تتصل بشبكة %s. تأكد من كلمة المرور. رجعت الطابعة إلى شبكتها السابقة.", "Could not connect to %s. Check the password. The printer is going back to its last network."), name); ui_say(b); }
+static void do_join(void) { if (busy()) { ui_say(tr("لا يمكن أثناء الطباعة", "Not while printing")); return; } if (net.id < 0 && net.lock == PASS && strlen(pass) < 8) { ui_say(tr("كلمة المرور 8 أحرف على الأقل", "The password has at least 8 characters")); return; } if (wifi_join(&net, pass)) { pass[0] = 0; if (toast_t) lv_timer_ready(toast_t); go(WIFI); } else ui_say(tr("لم يقبل الواي فاي هذه الشبكة", "The Wi-Fi did not accept this network")); }
+static void on_join(lv_event_t *e) { (void)e; do_join(); }
+static void on_pass(lv_event_t *e) { snprintf(pass, sizeof pass, "%s", lv_textarea_get_text(lv_event_get_target(e))); }
+static void yes_forget(void) { wifi_forget(&net); go(WIFI); }
+static void ask_forget(lv_event_t *e) { (void)e; if (busy()) { ui_say(tr("لا يمكن أثناء الطباعة", "Not while printing")); return; } ask(tr("نسيان الشبكة؟", "Forget this network?"), net.now ? tr("الطابعة متصلة بها الآن، وستنقطع عنها.", "The printer is on it now and will lose the connection.") : tr("ستحتاج كلمة المرور للاتصال بها مرة أخرى.", "You will need its password to connect again."), tr("انسها", "Forget"), true, yes_forget); }
+#define DIGITS "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "\n"
+#define LAST LV_SYMBOL_OK, ""
+static const char *const LOW[] = {DIGITS, "q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "\n", "a", "s", "d", "f", "g", "h", "j", "k", "l", "\n", "ABC", "z", "x", "c", "v", "b", "n", "m", LV_SYMBOL_BACKSPACE, "\n", "1#", "-", " ", ".", LAST}, *const UP[] = {DIGITS, "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "\n", "A", "S", "D", "F", "G", "H", "J", "K", "L", "\n", "abc", "Z", "X", "C", "V", "B", "N", "M", LV_SYMBOL_BACKSPACE, "\n", "1#", "-", " ", ".", LAST},
+    *const SIGNS[] = {DIGITS, "@", "#", "$", "_", "&", "-", "+", "(", ")", "/", "\n", "*", "\"", "'", ":", ";", "!", "?", "=", "%", ",", "\n", "~", "`", "|", "^", "\\", "<", ">", ".", LV_SYMBOL_BACKSPACE, "\n", "abc", "[", "]", " ", "{", "}", LAST};
+#define T(n) ((lv_buttonmatrix_ctrl_t)(n))
+#define X(n) ((lv_buttonmatrix_ctrl_t)(LV_BUTTONMATRIX_CTRL_CHECKED | LV_BUTTONMATRIX_CTRL_NO_REPEAT | (n))) // keys that do something other than type
+#define TEN T(2), T(2), T(2), T(2), T(2), T(2), T(2), T(2), T(2), T(2)
+#define NINE T(2), T(2), T(2), T(2), T(2), T(2), T(2), T(2), T(2)
+static const lv_buttonmatrix_ctrl_t LETTERS[] = {TEN, TEN, NINE, X(3), T(2), T(2), T(2), T(2), T(2), T(2), T(2), T(3), X(3), T(2), T(8), T(2), X(5)}, MARKS[] = {TEN, TEN, TEN, T(2), T(2), T(2), T(2), T(2), T(2), T(2), T(2), T(4), X(3), T(2), T(2), T(4), T(2), T(2), X(5)};
+static void net_page(void) { O *h = head("", WIFI); O *t = lv_obj_get_child(h, 1); lv_label_set_text(t, net.name); one_line(t, 196);
+    if (net.id >= 0 || net.lock == OPEN) { t = text(body, &font_body, K->soft, net.now ? tr("الطابعة متصلة بهذه الشبكة الآن.", "The printer is on this network now.") : net.id >= 0 ? tr("كلمة مرورها محفوظة في الطابعة.", "Its password is saved in the printer.") : tr("شبكة مفتوحة: يستطيع من حولك رؤية ما يمر فيها.", "An open network: people nearby can see what passes over it.")); lv_obj_set_width(t, 248); if (!net.now) button(body, LV_PCT(100), 54, LV_SYMBOL_WIFI, tr("اتصال", "Connect"), 1, on_join, NULL); if (net.id >= 0) button(body, LV_PCT(100), 50, NULL, tr("نسيان الشبكة", "Forget network"), 2, ask_forget, NULL); return; }
+    O *a = lv_textarea_create(body); lv_obj_remove_style_all(a); ltr(a); lv_textarea_set_one_line(a, true); lv_obj_set_size(a, LV_PCT(100), 46); lv_obj_set_style_text_font(a, &font_body, 0); lv_obj_set_style_text_color(a, COL(text), 0); lv_obj_set_style_text_color(a, COL(soft), LV_PART_TEXTAREA_PLACEHOLDER); lv_obj_set_style_bg_opa(a, LV_OPA_COVER, 0); lv_obj_set_style_bg_color(a, COL(card), 0); lv_obj_set_style_radius(a, 12, 0); lv_obj_set_style_border_width(a, 2, 0); lv_obj_set_style_border_color(a, COL(gold), 0); lv_obj_set_style_pad_hor(a, 12, 0); lv_obj_set_style_pad_ver(a, 8, 0); lv_obj_set_style_border_side(a, LV_BORDER_SIDE_LEFT, LV_PART_CURSOR); lv_obj_set_style_border_width(a, 2, LV_PART_CURSOR); lv_obj_set_style_border_color(a, COL(main), LV_PART_CURSOR);
+    lv_textarea_set_max_length(a, 64); char hint[64]; lv_text_ap_proc(tr("كلمة المرور", "Password"), hint); lv_textarea_set_placeholder_text(a, hint); /* the text area does not join Arabic letters itself */ lv_textarea_set_text(a, pass); lv_obj_add_state(a, LV_STATE_FOCUSED); lv_obj_add_event_cb(a, on_pass, LV_EVENT_VALUE_CHANGED, NULL); lv_obj_add_event_cb(a, on_join, LV_EVENT_READY, NULL);
+    O *k = lv_keyboard_create(body); lv_obj_remove_style_all(k); ltr(k); lv_obj_set_size(k, 268, 256); lv_obj_set_style_translate_x(k, C.ar ? 10 : -10, 0); lv_obj_set_style_pad_gap(k, 4, 0); lv_keyboard_set_map(k, LV_KEYBOARD_MODE_TEXT_LOWER, LOW, LETTERS); lv_keyboard_set_map(k, LV_KEYBOARD_MODE_TEXT_UPPER, UP, LETTERS); lv_keyboard_set_map(k, LV_KEYBOARD_MODE_SPECIAL, SIGNS, MARKS); lv_keyboard_set_mode(k, LV_KEYBOARD_MODE_TEXT_LOWER); lv_keyboard_set_textarea(k, a);
+    lv_obj_set_style_text_font(k, &font_body, LV_PART_ITEMS); lv_obj_set_style_text_color(k, COL(text), LV_PART_ITEMS); lv_obj_set_style_bg_opa(k, LV_OPA_COVER, LV_PART_ITEMS); lv_obj_set_style_bg_color(k, COL(card), LV_PART_ITEMS); lv_obj_set_style_radius(k, 7, LV_PART_ITEMS); lv_obj_set_style_bg_color(k, COL(off), LV_PART_ITEMS | LV_STATE_CHECKED); lv_obj_set_style_bg_color(k, COL(main), LV_PART_ITEMS | LV_STATE_PRESSED); lv_obj_set_style_text_color(k, COL(on_main), LV_PART_ITEMS | LV_STATE_PRESSED); }
+static void on_wifi(lv_event_t *e) { (void)e; wifi_done = joined; wifi_scan(); go(WIFI); }
+static void number(const char *n, const char *v) { text(body, &font_small, K->soft, n); O *c = card(body, LV_PCT(100), 50), *t = text(c, &font_bold, K->text, v); if (v[0] >= '0' && v[0] <= '9') ltr(t); lv_obj_center(t); }
+static void settings(void) { char b[64]; button(body, LV_PCT(100), 50, LV_SYMBOL_WIFI, tr("شبكة الواي فاي", "Wi-Fi network"), 0, on_wifi, NULL); pair("اللغة / Language", "العربية", "English", C.ar, 0); pair(tr("السمة", "Theme"), tr("داكنة", "Dark"), tr("فاتحة", "Light"), C.dark, 2);
+    address(b, sizeof b); number(tr("عنوان الطابعة في البيت", "Address at home"), b); tailscale_address(b, sizeof b); if (b[0]) number(tr("عنوانها من أي مكان (Tailscale)", "Address from anywhere (Tailscale)"), b);
+    button(body, LV_PCT(100), 50, LV_SYMBOL_LOOP, tr("تدوير الشاشة", "Turn the screen"), 0, on_set, (void *)4); button(body, LV_PCT(100), 50, LV_SYMBOL_REFRESH, tr("إعادة تشغيل Klipper", "Restart Klipper"), 0, ask_restart, NULL); button(body, LV_PCT(100), 50, LV_SYMBOL_IMAGE, tr("واجهة Creality", "Creality's interface"), 0, ask_stock, NULL);
+    O *t = text(body, &font_small, K->soft, tr("طبقة للشاشة " VERSION "\nمبنية بمكتبة LVGL وخط Alexandria", "Tabaqa Screen " VERSION "\nMade with LVGL and the Alexandria font")); lv_obj_set_width(t, 248); }
 
 // --- frame
 static void yes_halt(void) { rpc("printer.emergency_stop", NULL, NULL, NULL); }
 static void on_halt(lv_event_t *e) { (void)e; ask(tr("إيقاف طوارئ؟", "Emergency stop?"), tr("تنطفئ السخانات والمحركات فورا وتفشل الطباعة الجارية.", "Heaters and motors switch off at once, and a running print fails."), tr("أوقف الآن", "Stop now"), true, yes_halt); }
 static void build(void) {
-    static void (*const make[])(void) = {home, files_page, control, settings, move_page, heat_page, filament, adjust, file_page}; static const char *ic[] = {LV_SYMBOL_HOME, LV_SYMBOL_DIRECTORY, LV_SYMBOL_BARS, LV_SYMBOL_SETTINGS}; static int before = -1; int keep = page == before && page != HOME ? lv_obj_get_scroll_y(body) : 0;
+    static void (*const make[])(void) = {home, files_page, control, settings, move_page, heat_page, filament, adjust, file_page, wifi_page, net_page}; static const char *ic[] = {LV_SYMBOL_HOME, LV_SYMBOL_DIRECTORY, LV_SYMBOL_BARS, LV_SYMBOL_SETTINGS}; static int before = -1; int keep = page == before && page != HOME ? lv_obj_get_scroll_y(body) : 0;
     if (page == FILES && before != FILES && before != FILE1) load_files();
     before = page; O *dot = U.dot, *w = U.word; memset(&U, 0, sizeof U); U.dot = dot; U.word = w; lv_obj_clean(body); lv_obj_clean(nav); make[page]();
     lv_obj_update_layout(body); lv_obj_scroll_to_y(body, keep, LV_ANIM_OFF);
-    const char *n[] = {tr("الرئيسية", "Home"), tr("الملفات", "Files"), tr("تحكم", "Control"), tr("إعدادات", "Settings")}; int now = page == FILE1 ? FILES : page > SETTINGS ? (busy() && page != MOVE && page != FILAMENT ? HOME : CONTROL) : page;
+    const char *n[] = {tr("الرئيسية", "Home"), tr("الملفات", "Files"), tr("تحكم", "Control"), tr("إعدادات", "Settings")}; int now = page == FILE1 ? FILES : page >= WIFI ? SETTINGS : page > SETTINGS ? (busy() && page != MOVE && page != FILAMENT ? HOME : CONTROL) : page;
     for (int i = 0; i < 4; i++) { O *o = grow(flex(nav, 10, LV_PCT(100), LV_FLEX_FLOW_COLUMN, 3)); lv_obj_set_flex_align(o, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER); press(o, K->card, on_go, (void *)(intptr_t)i); if (i == now) { lv_obj_set_style_border_width(o, 3, 0); lv_obj_set_style_border_side(o, LV_BORDER_SIDE_TOP, 0); lv_obj_set_style_border_color(o, COL(gold), 0); } text(o, &lv_font_montserrat_16, i == now ? K->text : K->soft, ic[i]); text(o, &font_small, i == now ? K->text : K->soft, n[i]); } }
 void ui_start(void) {
     lv_bidi_set_custom_neutrals_static(" \t\n\r.,;'\"`!?%/\\-=()[]{}<>@#&$|"); // no colon: 12:59 must not turn into 59:12
@@ -208,8 +243,9 @@ void ui_start(void) {
     nav = flex(s, LV_PCT(100), 56, LV_FLEX_FLOW_ROW, 0); lv_obj_set_style_bg_opa(nav, LV_OPA_COVER, 0); lv_obj_set_style_bg_color(nav, COL(card), 0); rebuild = true; }
 void ui_poll(void) {
     static O *sleep; if (hw_can_sleep()) { bool quiet = lv_display_get_inactive_time(NULL) > 600000 && !busy(); if (quiet && !sleep) { hw_light(false); sleep = box(lv_layer_sys(), LV_PCT(100), LV_PCT(100)); lv_obj_add_flag(sleep, LV_OBJ_FLAG_CLICKABLE); } else if (!quiet && sleep && lv_indev_get_state(lv_indev_get_next(NULL)) == LV_INDEV_STATE_RELEASED) { hw_light(true); lv_obj_delete(sleep); sleep = NULL; } else if (!quiet && sleep) hw_light(true); }
+    static int seen; wifi_poll(); if (seen != W.rev) { seen = W.rev; if (page == WIFI) rebuild = true; }
     if (S.rev != rev || rebuild) { rev = S.rev; int m = mode_now(); bool was = busy();
         if (m != mode) { int o = mode; mode = m; if ((busy() && !was) || m == 5) page = HOME; if (page == HOME || busy() != was || o >= 4) rebuild = true; }
         if (rebuild) { rebuild = false; build(); }
         put(U.word, word()); lv_obj_set_style_bg_color(U.dot, mode == 4 || mode == 2 ? COL(gold) : mode == 5 ? COL(red) : COL(sea), 0);
-        static void (*const tick[])(void) = {home_tick, NULL, control_tick, NULL, move_tick, heat_tick, filament_tick, adjust_tick, file_tick}; if (tick[page]) tick[page](); } }
+        static void (*const tick[])(void) = {home_tick, NULL, control_tick, NULL, move_tick, heat_tick, filament_tick, adjust_tick, file_tick, NULL, NULL}; if (tick[page]) tick[page](); } }

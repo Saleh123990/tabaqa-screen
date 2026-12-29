@@ -1,0 +1,13 @@
+#!/bin/sh
+# Tailscale on the printer: your own devices reach it from anywhere, without a computer at home. Deleting this file turns it off for good.
+# This kernel has no tun device, so Tailscale carries connections itself. Lowest priority, and the first to go if memory runs out: Klipper matters more.
+D=/usr/data/tailscale; S=/var/run/tailscaled.sock
+case "$1" in
+start) [ -x $D/tailscaled ] && ! pidof tailscaled >/dev/null || exit 0
+    export HOME=$D GOMEMLIMIT=45MiB GOGC=50 TS_NO_LOGS_NO_SUPPORT=true
+    setsid nice -n 15 $D/tailscaled --tun=userspace-networking --state=$D/state --statedir=$D --socket=$S --port=41641 </dev/null >/tmp/tailscaled.log 2>&1 &
+    sleep 1; for p in $(pidof tailscaled); do echo 800 > /proc/$p/oom_score_adj; done ;;
+stop) killall tailscaled ;;
+*) echo "$0 start|stop" ;;
+esac
+exit 0

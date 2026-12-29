@@ -20,7 +20,7 @@ try:
     u.tap(200, 200); [u.tap(x, y).wait(120) for y in (137, 211, 285, 359) for x in (231, 171)]; want("adjust", "M220 S110", "M220 S100", "M106 S26", "M106 S0", "M221 S102", "M221 S100", "SET_GCODE_OFFSET Z_ADJUST=0.02 MOVE=0", "SET_GCODE_OFFSET Z_ADJUST=-0.02 MOVE=0"); u.shot(n + "adj")
     u.tap(238, 22).wait(100).shot(n + "halt").tap(136, 280).wait(600).shot(n + "down"); u.tap(136, 330).wait(600).shot(n + "up"); want("halt and restart send no G-code")
     srv.kill(); srv.wait(); u.wait(700).tap(238, 22).tap(136, 280).wait(200).shot(n + "off"); srv = fake(); seen = 0; u.wait(4500).shot(n + "back")
-    u.tap(238, 450).tap(70, 130).wait(100); u.shot(n + "ar"); print("saved", u.conf.read_text().strip()); u.tap(170, 450)
+    u.tap(238, 450).tap(70, 188).wait(100); u.shot(n + "ar"); print("saved", u.conf.read_text().strip()); u.tap(170, 450)
     u.end()
 finally: srv.kill()
 sheet(u.n, n); print("faults", bad); sys.exit(bad > 0)
