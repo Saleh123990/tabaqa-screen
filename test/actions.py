@@ -16,7 +16,7 @@ try:
     u.tap(136, 304).wait(200); want("PETG", H % ("extruder", 240), H % ("heater_bed", 75)); u.shot(n + "heat").tap(136, 363); want("cool", H % ("extruder", 0), H % ("heater_bed", 0))
     u.tap(170, 450).tap(70, 200).tap(70, 317); want("no feeding while cold"); u.tap(52, 155).wait(200); want("PLA, nozzle only", H % ("extruder", 220)); ctl("extruder", "temperature", 219.0); u.wait(300).tap(70, 317).tap(200, 317); u.shot(n + "fil"); want("load and unload", G("M83\nG1 E25 F240\nG1 E25 F240\nG1 E20 F180"), G("M83\nG1 E8 F240\nG1 E-25 F1800\nG1 E-25 F1200\nG1 E-25 F1200"))
     u.tap(170, 450).tap(70, 300).wait(100).shot(n + "level").tap(136, 278).wait(100)
-    want("level", "G28\nBED_MESH_CALIBRATE"); u.tap(170, 450).tap(200, 300); want("motors", "M84")
+    want("level", "G29"); u.tap(170, 450).tap(200, 300); want("motors", "M84")
     u.tap(200, 200); [u.tap(x, y).wait(120) for y in (137, 211, 285, 359) for x in (231, 171)]; want("adjust", "M220 S110", "M220 S100", "M106 S26", "M106 S0", "M221 S102", "M221 S100", "SET_GCODE_OFFSET Z_ADJUST=0.02 MOVE=0", "SET_GCODE_OFFSET Z_ADJUST=-0.02 MOVE=0"); u.shot(n + "adj")
     u.tap(238, 22).wait(100).shot(n + "halt").tap(136, 280).wait(600).shot(n + "down"); u.tap(136, 330).wait(600).shot(n + "up"); want("halt and restart send no G-code")
     srv.kill(); srv.wait(); u.wait(700).tap(238, 22).tap(136, 280).wait(200).shot(n + "off"); srv = fake(); seen = 0; u.wait(4500).shot(n + "back")

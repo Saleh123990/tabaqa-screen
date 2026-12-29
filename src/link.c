@@ -52,6 +52,7 @@ void gcode(const char *fmt, ...) { char b[512]; va_list a; va_start(a, fmt); vsn
 static void str(cJSON *o, const char *k, char *to, size_t n) { cJSON *v = cJSON_GetObjectItem(o, k); if (cJSON_IsString(v)) snprintf(to, n, "%s", v->valuestring); }
 static void num(cJSON *o, const char *k, double *to) { cJSON *v = cJSON_GetObjectItem(o, k); if (cJSON_IsNumber(v)) *to = v->valuedouble; }
 static void whole_num(cJSON *o, const char *k, int *to) { cJSON *v = cJSON_GetObjectItem(o, k); if (cJSON_IsNumber(v)) *to = v->valueint; }
+static double fan_raw, fan_min; // Creality's M106 lifts 1..100% to fan_min..255 so that the fan always turns: undo that for the number shown
 static void update(cJSON *d) {
     for (cJSON *o = d ? d->child : NULL; o; o = o->next) { const char *k = o->string;
         if (!strcmp(k, "webhooks")) { str(o, "state", S.klippy, sizeof S.klippy); str(o, "state_message", S.msg, sizeof S.msg); }
@@ -62,16 +63,17 @@ static void update(cJSON *d) {
         else if (!strcmp(k, "heater_bed")) { num(o, "temperature", &S.bed); num(o, "target", &S.bed_t); }
         else if (!strcmp(k, "gcode_move")) { num(o, "speed_factor", &S.speed); num(o, "extrude_factor", &S.flow); cJSON *a = cJSON_GetArrayItem(cJSON_GetObjectItem(o, "homing_origin"), 2); if (a) S.zoff = a->valuedouble; a = cJSON_GetArrayItem(cJSON_GetObjectItem(o, "gcode_position"), 2); if (a) S.z = a->valuedouble; }
         else if (!strcmp(k, "toolhead")) str(o, "homed_axes", S.homed, sizeof S.homed);
-        else if (!strcmp(k, "fan")) { num(o, "speed", &S.fan); S.has_fan = true; } else if (!strcmp(k, "output_pin fan0")) { num(o, "value", &S.fan); S.has_fan = true; }
+        else if (!strcmp(k, "fan")) { num(o, "speed", &fan_raw); S.has_fan = true; } else if (!strcmp(k, "output_pin fan0")) { num(o, "value", &fan_raw); S.has_fan = true; } else if (!strcmp(k, "gcode_macro PRINTER_PARAM")) num(o, "fan0_min", &fan_min);
         else if (!strncmp(k, "filament_", 9)) { cJSON *v = cJSON_GetObjectItem(o, "filament_detected"); if (v) S.no_filament = cJSON_IsFalse(v); }
+        if (strstr(k, "fan") || strstr(k, "PRINTER_PARAM")) { double v = fan_raw * 255; S.fan = v < 1 ? 0 : fan_min > 0 && fan_min < 255 ? (v > fan_min ? (v - fan_min) / (255 - fan_min) : 0) : fan_raw; }
     }
     S.rev++;
 }
 static void on_state(cJSON *r, const char *e, void *a) { (void)a; if (!e) update(cJSON_GetObjectItem(r, "status")); }
 static void on_objects(cJSON *r, const char *e, void *a) { (void)a; if (e) return;
-    static const char *want[] = {"webhooks", "print_stats", "virtual_sdcard", "extruder", "heater_bed", "gcode_move", "toolhead", "fan", "output_pin fan0"};
-    cJSON *o = cJSON_CreateObject(), *p = cJSON_CreateObject(), *x; S.has_mesh = false;
-    cJSON_ArrayForEach(x, cJSON_GetObjectItem(r, "objects")) { const char *k = x->valuestring; bool y = !strncmp(k, "filament_", 9); if (!strcmp(k, "bed_mesh")) S.has_mesh = true; for (unsigned i = 0; i < sizeof want / sizeof *want; i++) y |= !strcmp(k, want[i]); if (y) cJSON_AddNullToObject(o, k); }
+    static const char *want[] = {"webhooks", "print_stats", "virtual_sdcard", "extruder", "heater_bed", "gcode_move", "toolhead", "fan", "output_pin fan0", "gcode_macro PRINTER_PARAM"};
+    cJSON *o = cJSON_CreateObject(), *p = cJSON_CreateObject(), *x; S.has_mesh = S.has_g29 = false;
+    cJSON_ArrayForEach(x, cJSON_GetObjectItem(r, "objects")) { const char *k = x->valuestring; bool y = !strncmp(k, "filament_", 9); if (!strcmp(k, "bed_mesh")) S.has_mesh = true; if (!strcmp(k, "gcode_macro G29")) S.has_g29 = true; for (unsigned i = 0; i < sizeof want / sizeof *want; i++) y |= !strcmp(k, want[i]); if (y) cJSON_AddNullToObject(o, k); }
     cJSON_AddItemToObject(p, "objects", o); rpc("printer.objects.subscribe", p, on_state, NULL);
 }
 static void on_info(cJSON *r, const char *e, void *a) { (void)a; if (!e) { str(r, "state_message", S.msg, sizeof S.msg); S.rev++; } }

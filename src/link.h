@@ -7,7 +7,7 @@ typedef struct {
     bool online; int rev;              // rev changes whenever something below does
     char klippy[24], msg[256], state[16], file[256], homed[8];
     double prog, elapsed, total, z, noz, noz_t, bed, bed_t, speed, flow, fan, zoff;
-    int layer, layers; bool has_fan, no_filament, has_mesh;
+    int layer, layers; bool has_fan, no_filament, has_mesh, has_g29;
     double est, grams; char thumb[320], meta_for[256]; int meta_layers; // from the file's metadata
 } State;
 extern State S;
