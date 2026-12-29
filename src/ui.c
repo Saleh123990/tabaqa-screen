@@ -16,7 +16,7 @@ LV_FONT_DECLARE(font_small) LV_FONT_DECLARE(font_body) LV_FONT_DECLARE(font_bold
 Conf C = {.ar = true, .dark = true, .turn = -1};
 #define tr(a, e) (C.ar ? a : e)
 typedef struct { uint32_t page, card, press, text, soft, main, on_main, gold, sea, red, off; } Pal;
-static const Pal DARK = {0x131930, 0x1E2745, 0x2C3860, 0xEDF0FA, 0xA6B1D3, 0xB9C7FF, 0x14204A, 0xF0B429, 0x5CCBBC, 0xFF9C94, 0x323E66}, LIGHT = {0xE9EDF6, 0xFFFFFF, 0xD9E0F1, 0x161D36, 0x4F5A7A, 0x1D2B5E, 0xFFFFFF, 0xC77700, 0x0E8C7F, 0xB3322E, 0xCDD5E7};
+static const Pal DARK = {0x21140D, 0x38241A, 0x553820, 0xFFF1E0, 0xCDB199, 0xFF9F45, 0x2B1608, 0xFFD046, 0xB4CF6E, 0xFF8E80, 0x5A4030}, LIGHT = {0xFBF3E6, 0xFFFFFF, 0xFFE2BF, 0x2E1A0F, 0x74553F, 0x5B3216, 0xFFF6E8, 0xE07A00, 0x5E7F1E, 0xB3261E, 0xE8D5BC};
 static const Pal *K = &DARK;
 #define COL(x) lv_color_hex(K->x)
 #define SIDE (C.ar ? LV_FLEX_ALIGN_END : LV_FLEX_ALIGN_START) // where a column's lines begin: LVGL mirrors rows, not columns
