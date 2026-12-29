@@ -1,7 +1,9 @@
 #!/bin/sh
 # Runs on the printer, next to the files it installs. Used by the Tabaqa app and by tools/install.sh.
 #   setup.sh check          what this printer is, one "name=value" a line
-#   setup.sh install ar|en  puts Tabaqa on the screen, now and after every start (the language counts only the first time)
+#   setup.sh install ar|en  puts Tabaqa on the screen, now and after every start (the language counts only the first time).
+#                           A printer without Moonraker gets that first, from its own makers: see moonraker.sh
+#   setup.sh moonraker      only that: Moonraker, and Creality's screen stays
 #   setup.sh remove         takes it off and gives the screen back to Creality
 # The last line is always "end=<word>". No file of Creality's is changed.
 R=$ROOT; D=$R/usr/data/tabaqa-screen; I=$R/etc/init.d/S99tabaqa; H=$(cd "$(dirname "$0")" && pwd); NAP=${NAP:-1}
@@ -14,12 +16,19 @@ echo "model=$model"; echo "firmware=$(sed -n 's/^ota_version=//p' $R/etc/ota_inf
 if [ -e $I ]; then echo "installed=$(cat $D/VERSION 2>/dev/null || echo older)"; else echo "installed="; fi
 known || end model
 case $1 in check) [ -n "$st" ] || end moonraker; end ok ;; esac
+if [ -z "$st" ] && { [ "$1" = install ] || [ "$1" = moonraker ]; }; then
+    (cd $H && sha256sum -c SUMS >/dev/null 2>&1) || end damaged
+    sh $H/moonraker.sh > $H/moonraker.log 2>&1 & while sleep $NAP; do grep '^step=' $H/moonraker.log | tail -1; grep -q '^end=' $H/moonraker.log && break; kill -0 $! 2>/dev/null || break; done
+    grep '^note=' $H/moonraker.log | tail -1; w=$(sed -n 's/^end=//p' $H/moonraker.log | tail -1); [ "$w" = ready ] || end "${w:-write}"
+    n=0; while st=$(state); [ -z "$st" ] && [ $n -lt 60 ]; do sleep $NAP; n=$((n + 1)); done
+fi
+[ "$1" = moonraker ] && end ready
 case $st in standby|complete|cancelled|error) ;; "") end moonraker ;; *) end busy ;; esac
 halt() { [ -x $I ] && $I stop; n=0; while [ $n -lt 10 ] && running; do sleep $NAP; n=$((n + 1)); done; sleep $NAP; sleep $NAP; }
 case $1 in
 remove) [ -e $I ] || end absent; halt; rm -f $I; rm -rf $D; sync; end removed ;;
 install)
-    [ "$(df -k $R/usr/data | tail -1 | awk '{print $4}')" -gt 20000 ] || end space
+    echo "step=tabaqa"; [ "$(df -k $R/usr/data | tail -1 | awk '{print $4}')" -gt 20000 ] || end space
     (cd $H && sha256sum -c SUMS >/dev/null 2>&1) || end damaged
     [ -e $I ] && halt; mkdir -p $D
     for f in tabaqa-screen run.sh setup.sh VERSION LICENSE THIRD-PARTY.txt; do cp $H/$f $D/$f.new && mv $D/$f.new $D/$f || end write; done; chmod 755 $D/tabaqa-screen $D/run.sh $D/setup.sh
