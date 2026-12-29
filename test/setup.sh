@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# boot/setup.sh against a pretend printer in a folder, with busybox like on the real one. Needs tools/bundle.py first.
+cd "$(dirname "$0")/.."; T=$(mktemp -d); trap 'kill $M 2>/dev/null; rm -rf $T' EXIT; bad=0; export ROOT=$T/p NAP=0.05 MOON=$((20000 + RANDOM % 9000)) W=$T; BB=$(command -v busybox || echo $T/none)
+new() { rm -rf $T/p $T/b $T/up; mkdir -p $T/p/{usr/bin,usr/data,etc/init.d,sys/class/graphics/fb0} $T/b $T/bin; echo "echo ${1:-F005}" > $T/p/usr/bin/get_sn_mac.sh; echo 480,544 > $T/p/sys/class/graphics/fb0/virtual_size; echo x > $T/p/etc/pointercal; echo ota_version=1.1.0.17 > $T/p/etc/ota_info; printf '#!/bin/sh\n' > $T/p/usr/bin/display-server; chmod +x $T/p/usr/bin/display-server; tar xf out/tabaqa-screen.tar -C $T/b
+    printf '#!/bin/sh\necho $1 >> %s/calls\ncase $1 in start) [ -e %s/broken ] || touch %s/up ;; stop) rm -f %s/up ;; esac\n' $T $T $T $T > $T/b/tabaqa/S99tabaqa; (cd $T/b/tabaqa; sha256sum tabaqa-screen run.sh setup.sh S99tabaqa LICENSE THIRD-PARTY.txt VERSION > SUMS); rm -f $T/broken $T/calls; }
+printf '#!/bin/sh\n[ -e $W/up ]\n' > $T/pidof; mkdir $T/bin; mv $T/pidof $T/bin/; printf '#!/bin/sh\n[ -e $W/state ] && printf "{\\"state\\": \\"%%s\\"}" $(cat $W/state)\n' > $T/bin/curl; chmod +x $T/bin/*; export PATH=$T/bin:$PATH
+run() { sh $T/b/tabaqa/setup.sh "$@"; }; want() { local n=$1 e=$2 o; shift 2; o=$(run "$@" | tail -1); if [ "$o" = "end=$e" ]; then echo "ok   $n"; else echo "BAD  $n: $o"; bad=$((bad + 1)); fi; }; also() { if eval "$2"; then echo "ok   $1"; else echo "BAD  $1"; bad=$((bad + 1)); fi; }
+echo standby > $T/state; new; want "check" ok check; also "check changes nothing" "[ ! -e $T/p/usr/data/tabaqa-screen ]"
+want "install" installed install en; also "files, language, start file" "[ -x $T/p/usr/data/tabaqa-screen/tabaqa-screen ] && grep -q false $T/p/usr/data/tabaqa-screen/conf.json && [ -x $T/p/etc/init.d/S99tabaqa ]"
+echo '{"arabic": true, "mine": 1}' > $T/p/usr/data/tabaqa-screen/conf.json; want "update" installed install en; also "an update keeps the settings" "grep -q mine $T/p/usr/data/tabaqa-screen/conf.json"; also "check tells the version" "run check | grep -q 'installed=0'"
+echo printing > $T/state; want "refuses while printing" busy install ar; want "no removing while printing" busy remove; echo paused > $T/state; want "refuses while paused" busy install ar; also "still installed" "[ -e $T/up ]"; echo complete > $T/state
+want "remove" removed remove; also "nothing left" "[ ! -e $T/p/usr/data/tabaqa-screen ] && [ ! -e $T/p/etc/init.d/S99tabaqa ]"; want "nothing to remove" absent remove
+new; touch $T/broken; want "a program that does not run" failed install ar; also "is not started again" "[ ! -e $T/p/etc/init.d/S99tabaqa ]"
+new; echo x >> $T/b/tabaqa/tabaqa-screen; want "a damaged copy" damaged install ar; also "changes nothing" "[ ! -e $T/p/etc/init.d/S99tabaqa ]"
+new F001; want "another model" model install ar; want "another model, check" model check; also "changes nothing" "[ ! -e $T/p/usr/data/tabaqa-screen ]"; new; echo 800,960 > $T/p/sys/class/graphics/fb0/virtual_size; want "another screen" model install ar
+new; rm $T/state; want "no Moonraker" moonraker install ar; echo "faults $bad"; exit $((bad > 0))

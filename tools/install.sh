@@ -1,11 +1,8 @@
 #!/usr/bin/env bash
 # HOST=<printer address> tools/install.sh          puts Tabaqa on the printer's screen, now and after every start
 # HOST=<printer address> tools/install.sh remove   takes it off and gives the screen back to Creality
-# Adds /usr/data/tabaqa-screen and /etc/init.d/S99tabaqa. No file of Creality's is changed.
-set -e; cd "$(dirname "$0")/.."; KE=${KE:-ssh root@$HOST}; D=/usr/data/tabaqa-screen
-$KE 'curl "http://127.0.0.1:7125/printer/objects/query?print_stats=state"' | grep -qE '"state": ?"(standby|complete|cancelled|error)"' || { echo "The printer is busy or does not answer: not now."; exit 1; }
-if [[ $1 == remove ]]; then $KE "[ -x /etc/init.d/S99tabaqa ] && /etc/init.d/S99tabaqa stop; sleep 7; rm -f /etc/init.d/S99tabaqa; rm -rf $D; pidof display-server >/dev/null && echo 'Removed. Creality interface is on.' || echo 'Removed. Switch the printer off and on.'"; exit; fi
-$KE "pidof tabaqa-screen >/dev/null && [ ! -e /etc/init.d/S99tabaqa ] && exit 1; [ -x /etc/init.d/S99tabaqa ] && { /etc/init.d/S99tabaqa stop; sleep 6; }; mkdir -p $D"
-put() { local s; s=$(sha256sum < "$1" | cut -d' ' -f1); $KE "cat > $2.new && [ \$(sha256sum $2.new | cut -d' ' -f1) = $s ] && chmod 755 $2.new && mv $2.new $2" < "$1" || { echo "copying $1 failed"; exit 1; }; }
-put out/tabaqa-screen $D/tabaqa-screen; put boot/run.sh $D/run.sh; put THIRD-PARTY.txt $D/THIRD-PARTY.txt; put LICENSE $D/LICENSE; put boot/S99tabaqa /etc/init.d/S99tabaqa # the start file last: a broken copy never starts
-$KE "sync; /etc/init.d/S99tabaqa start; sleep 8; pidof tabaqa-screen >/dev/null && echo 'Installed and running.' || { echo 'It does not run:'; cat /tmp/tabaqa-screen.log; }"
+# Adds /usr/data/tabaqa-screen and /etc/init.d/S99tabaqa. No file of Creality's is changed. The Tabaqa app does the same from a phone.
+set -e; cd "$(dirname "$0")/.."; KE=${KE:-ssh root@$HOST}; B=out/tabaqa-screen.tar; T=/usr/data/tabaqa-new; s=$(sha256sum < $B | cut -d' ' -f1)
+$KE "rm -rf $T; mkdir -p $T && cat > $T/b.tar && [ \$(sha256sum < $T/b.tar | cut -d' ' -f1) = $s ] && tar xf $T/b.tar -C $T" < $B || { echo "copying failed"; exit 1; }
+a=$($KE "sh $T/tabaqa/setup.sh ${1:-install} ${2:-ar} </dev/null; rm -rf $T"); echo "$a"
+case "$a" in *end=installed|*end=removed) ;; *end=model) echo "This is not an Ender-3 V3 KE. Nothing was changed."; exit 1 ;; *end=busy) echo "The printer is busy: not now."; exit 1 ;; *end=moonraker) echo "Moonraker does not answer on the printer."; exit 1 ;; *end=failed) echo "It did not run, Creality's interface is back. See /tmp/tabaqa-screen.log on the printer."; exit 1 ;; *) exit 1 ;; esac
