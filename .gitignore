@@ -1,0 +1,9 @@
+venv/
+lvgl/
+cjson/
+build/
+out/
+node_modules/
+test/run/
+fonts/*.static.ttf
+__pycache__/
