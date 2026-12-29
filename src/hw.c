@@ -26,6 +26,8 @@ static void flush(lv_display_t *d, const lv_area_t *a, uint8_t *px) {
 }
 // Resistive glass (the KE's ns2009) gives raw numbers: /etc/pointercal, which the printer's own interface uses too, turns them into places on
 // the glass. Its first and last samples of a touch are often wild, so a place counts only when another sample follows it.
+// But the kernel keeps quiet while the numbers hardly change: a steady finger, or a second tap on the same spot, gives one sample and then nothing.
+// So one sample alone counts too, once the finger has stayed for a moment.
 static double cal[7]; static bool calibrated;
 static void find_cal(const char *p) { FILE *f = fopen(p, "r"); if (!f) return; calibrated = fscanf(f, "%lf %lf %lf %lf %lf %lf %lf", cal, cal + 1, cal + 2, cal + 3, cal + 4, cal + 5, cal + 6) == 7 && cal[6] != 0; fclose(f); }
 static void place(double rx, double ry) { // raw numbers -> a place on the glass -> a place on the upright page
@@ -33,14 +35,17 @@ static void place(double rx, double ry) { // raw numbers -> a place on the glass
     x = x < 0 ? 0 : x > W - 1 ? W - 1 : x; y = y < 0 ? 0 : y > H - 1 ? H - 1 : y;
     tx = turn == 0 ? x : turn == 1 ? y : turn == 2 ? W - 1 - x : H - 1 - y; ty = turn == 0 ? y : turn == 1 ? W - 1 - x : turn == 2 ? H - 1 - y : x; }
 static void read_touch(lv_indev_t *i, lv_indev_data_t *d) { (void)i;
-    static int rx, ry, n; static double fx, fy, px, py; static bool finger, owed; struct input_event e; ssize_t got = 0;
+    static int rx, ry, n; static double fx, fy, px, py; static bool finger, owed; static uint32_t seen; static int64_t at; struct input_event e; ssize_t got = 0;
     if (touch >= 0) { while (!owed && (got = read(touch, &e, sizeof e)) == sizeof e) {
             if (e.type == EV_ABS) { if (e.code == ABS_X || e.code == ABS_MT_POSITION_X) rx = e.value; else if (e.code == ABS_Y || e.code == ABS_MT_POSITION_Y) ry = e.value; else if (e.code == ABS_MT_TRACKING_ID) finger = e.value >= 0; }
             else if (e.type == EV_KEY && e.code == BTN_TOUCH) finger = e.value;
             else if (e.type == EV_SYN && e.code == SYN_REPORT) {
-                if (!finger) { if (down) owed = true; n = 0; } // LVGL must see the press before the release, however short the touch was
+                int64_t t = (int64_t)e.input_event_sec * 1000 + e.input_event_usec / 1000;
+                if (!finger) { if (n == 1 && !down && calibrated && t - at >= 45) { place(fx, fy); down = true; } if (down) owed = true; n = 0; } // LVGL must see the press before the release, however short the touch was
                 else if (!calibrated) { place(rx, ry); down = true; }
-                else if (++n >= 2) { if (n == 2) { fx = rx; fy = ry; } else { px = fx; py = fy; fx += (rx - fx) * .6; fy += (ry - fy) * .6; place(px, py); down = true; } } } }
+                else if (++n == 1) { fx = rx; fy = ry; at = t; seen = lv_tick_get(); }
+                else { if (n == 2) { fx = rx; fy = ry; } else { px = fx; py = fy; fx += (rx - fx) * .6; fy += (ry - fy) * .6; place(px, py); down = true; } } } }
+        if (finger && n == 1 && !down && calibrated && lv_tick_elaps(seen) >= 60) { place(fx, fy); down = true; }
         d->point.x = tx; d->point.y = ty; d->state = down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
         static bool told; if (owed && (told || !down)) { d->state = LV_INDEV_STATE_RELEASED; down = false; owed = told = false; d->continue_reading = true; } else if (owed) { told = true; d->continue_reading = true; } else told = down;
         return; }

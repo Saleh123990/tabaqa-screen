@@ -1,6 +1,6 @@
 // Tabaqa on the printer's own screen: 272x480, Arabic and English.
 #include "ui.h"
-#define VERSION "0.3.1"
+#define VERSION "0.3.2"
 #include "hw.h"
 #include "link.h"
 #include "lvgl.h"
@@ -108,7 +108,7 @@ static void home(void) {
         O *n = ltr(flex(c, LV_SIZE_CONTENT, 56, LV_FLEX_FLOW_ROW, 3)); U.pct = text(n, &font_huge, K->text, ""); text(n, &font_title, K->soft, "%");
         U.left = text(c, &font_bold, K->text, ""); U.end = text(c, &font_small, K->soft, "");
         U.name = one_line(text(body, &font_bold, K->text, ""), 248); U.layer = text(body, &font_small, K->soft, ""); temps();
-        button(body, LV_PCT(100), 50, mode == 1 ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY, mode == 1 ? tr("إيقاف مؤقت", "Pause") : tr("إكمال", "Resume"), 1, do_pause, NULL);
+        U.b[0] = button(body, LV_PCT(100), 50, mode == 1 ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY, mode == 1 ? tr("إيقاف مؤقت", "Pause") : tr("إكمال", "Resume"), 1, do_pause, NULL);
         r = flex(body, LV_PCT(100), 44, LV_FLEX_FLOW_ROW, 10); grow(button(r, 10, 44, NULL, tr("ضبط", "Adjust"), 0, on_go, (void *)ADJUST)); grow(button(r, 10, 44, NULL, tr("إلغاء", "Cancel"), 2, do_cancel, NULL));
         return; }
     O *c = flex(body, LV_PCT(100), mode >= 4 ? 230 : 196, LV_FLEX_FLOW_COLUMN, 10); lv_obj_set_flex_align(c, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -121,7 +121,7 @@ static void home(void) {
 }
 static void home_tick(void) { char a[64], b[320];
     if (U.noz) { putf(U.noz, "%.0f°", S.noz); putf(U.bed, "%.0f°", S.bed); if (S.noz_t > 0) putf(U.noz_t, "/ %.0f°", S.noz_t); else put(U.noz_t, ""); if (S.bed_t > 0) putf(U.bed_t, "/ %.0f°", S.bed_t); else put(U.bed_t, ""); }
-    if (U.pct) { putf(U.pct, "%.0f", floor(S.prog * 100)); double l = time_left(); span(l, a, sizeof a); snprintf(b, sizeof b, tr("باقي %s", "%s left"), a); put(U.left, mode == 2 ? tr("متوقفة مؤقتا", "Paused") : l < 0 ? tr("أحسب الوقت", "Working out time") : b); if (l >= 0 && mode == 1) clock_at(l, a, sizeof a); else a[0] = 0; snprintf(b, sizeof b, tr("تنتهي %s", "Done at %s"), a); put(U.end, a[0] ? b : ""); nice_name(S.file, b, sizeof b); put(U.name, b);
+    if (U.pct) { putf(U.pct, "%.0f", floor(S.prog * 100)); double l = time_left(); span(l, a, sizeof a); snprintf(b, sizeof b, tr("باقي %s", "%s left"), a); bool warm = mode == 2 && S.noz_t >= 170 && S.noz < S.noz_t - 4; /* the printer lets the nozzle cool in a pause and heats it before it goes on */ enable(U.b[0], !warm); put(U.left, warm ? tr("تسخن لتكمل", "Heating up") : mode == 2 ? tr("متوقفة مؤقتا", "Paused") : l < 0 ? tr("أحسب الوقت", "Working out time") : b); if (l >= 0 && mode == 1) clock_at(l, a, sizeof a); else a[0] = 0; snprintf(b, sizeof b, tr("تنتهي %s", "Done at %s"), a); put(U.end, a[0] ? b : ""); nice_name(S.file, b, sizeof b); put(U.name, b);
         if (S.layers > 0) snprintf(b, sizeof b, tr("الطبقة %d من %d، الارتفاع %.1f مم", "Layer %d of %d, height %.1f mm"), S.layer, S.layers, S.z); else snprintf(b, sizeof b, tr("الارتفاع %.1f مم", "Height %.1f mm"), S.z); put(U.layer, b); link_meta(S.file); need_pic(); show_pic(); }
     if (U.msg) { if (mode == 3) { nice_name(S.file, b, 200); span(S.total, a, sizeof a); size_t n = strlen(b); snprintf(b + n, sizeof b - n, tr("، خلال %s", ", in %s"), a); put(U.msg, b); } else put(U.msg, mode == 5 ? S.msg : mode == 0 && S.no_filament ? tr("لا يوجد فتيل في الحساس", "The sensor sees no filament") : ""); }
     if (U.stack) lv_obj_invalidate(U.stack); }
