@@ -1,6 +1,6 @@
 // Tabaqa on the printer's own screen: 272x480, Arabic and English.
 #include "ui.h"
-#define VERSION "0.3"
+#define VERSION "0.3.1"
 #include "hw.h"
 #include "link.h"
 #include "lvgl.h"
@@ -16,7 +16,7 @@
 #include <time.h>
 #include <unistd.h>
 LV_FONT_DECLARE(font_small) LV_FONT_DECLARE(font_body) LV_FONT_DECLARE(font_bold) LV_FONT_DECLARE(font_title) LV_FONT_DECLARE(font_huge) LV_IMAGE_DECLARE(logo_letter); LV_IMAGE_DECLARE(logo_thread);
-Conf C = {.ar = true, .dark = true, .turn = -1};
+Conf C = {.ar = true, .dark = true, .ssh = true, .turn = -1};
 #define tr(a, e) (C.ar ? a : e)
 typedef struct { uint32_t page, card, press, text, soft, main, on_main, gold, sea, red, off; } Pal;
 static const Pal DARK = {0x21140D, 0x38241A, 0x553820, 0xFFF1E0, 0xCDB199, 0xFF9F45, 0x2B1608, 0xFFD046, 0xB4CF6E, 0xFF8E80, 0x5A4030}, LIGHT = {0xFBF3E6, 0xFFFFFF, 0xFFE2BF, 0x2E1A0F, 0x74553F, 0x5B3216, 0xFFF6E8, 0xE07A00, 0x5E7F1E, 0xB3261E, 0xE8D5BC};
@@ -181,7 +181,7 @@ static void adjust(void) { head(tr("ضبط", "Adjust"), busy() ? HOME : CONTROL)
 static void adjust_tick(void) { putf(U.v[0], "%.0f%%", S.speed * 100); putf(U.v[1], "%.0f%%", S.fan * 100); putf(U.v[2], "%.0f%%", S.flow * 100); char b[32]; snprintf(b, sizeof b, "%+.2f", fabs(S.zoff) < .005 ? 0 : S.zoff); put(U.v[3], b); }
 
 // --- settings
-static void on_set(lv_event_t *e) { int k = (intptr_t)lv_event_get_user_data(e); if (k < 2) C.ar = !k; else if (k < 4) C.dark = k == 2; else { C.turn = (C.turn + 1) & 3; hw_turn(C.turn); } conf_save(); ui_start(); }
+static void on_set(lv_event_t *e) { int k = (intptr_t)lv_event_get_user_data(e); if (k < 2) C.ar = !k; else if (k < 4) C.dark = k == 2; else if (k == 4) { C.turn = (C.turn + 1) & 3; hw_turn(C.turn); } else { C.ssh = k == 5; ssh_set(C.ssh); } conf_save(); ui_start(); }
 static void pair(const char *t, const char *a, const char *b, bool first, int k) { text(body, &font_small, K->soft, t); O *r = flex(body, LV_PCT(100), 50, LV_FLEX_FLOW_ROW, 10); grow(button(r, 10, 50, NULL, a, first ? 3 : 0, on_set, (void *)(intptr_t)k)); grow(button(r, 10, 50, NULL, b, first ? 0 : 3, on_set, (void *)(intptr_t)(k + 1))); }
 static void address(char *b, size_t n) { struct ifaddrs *a, *i; snprintf(b, n, "%s", tr("غير متصلة بالشبكة", "Not on the network")); if (getifaddrs(&a)) return; for (i = a; i; i = i->ifa_next) if (i->ifa_addr && i->ifa_addr->sa_family == AF_INET && !(i->ifa_flags & IFF_LOOPBACK) && (i->ifa_flags & IFF_RUNNING) && strncmp(i->ifa_name, "tailscale", 9)) { inet_ntop(AF_INET, &((struct sockaddr_in *)i->ifa_addr)->sin_addr, b, n); break; } freeifaddrs(a); }
 static void ask_restart(lv_event_t *e) { (void)e; if (busy()) { ui_say(tr("لا يمكن أثناء الطباعة", "Not while printing")); return; } do_restart(e); }
@@ -223,6 +223,7 @@ static void number(const char *n, const char *v) { text(body, &font_small, K->so
 static void settings(void) { char b[64]; button(body, LV_PCT(100), 50, LV_SYMBOL_WIFI, tr("شبكة الواي فاي", "Wi-Fi network"), 0, on_wifi, NULL); pair("اللغة / Language", "العربية", "English", C.ar, 0); pair(tr("السمة", "Theme"), tr("داكنة", "Dark"), tr("فاتحة", "Light"), C.dark, 2);
     address(b, sizeof b); number(tr("عنوان الطابعة في البيت", "Address at home"), b); tailscale_address(b, sizeof b); if (b[0]) number(tr("عنوانها من أي مكان (Tailscale)", "Address from anywhere (Tailscale)"), b);
     button(body, LV_PCT(100), 50, LV_SYMBOL_LOOP, tr("تدوير الشاشة", "Turn the screen"), 0, on_set, (void *)4); button(body, LV_PCT(100), 50, LV_SYMBOL_REFRESH, tr("إعادة تشغيل Klipper", "Restart Klipper"), 0, ask_restart, NULL); button(body, LV_PCT(100), 50, LV_SYMBOL_IMAGE, tr("واجهة Creality", "Creality's interface"), 0, ask_stock, NULL);
+    if (ssh_there()) pair(tr("الإدارة من الكمبيوتر (SSH)", "Manage from a computer (SSH)"), tr("مسموحة", "Allowed"), tr("مغلقة", "Off"), C.ssh, 5);
     O *t = text(body, &font_small, K->soft, tr("طبقة للشاشة " VERSION "\nمبنية بمكتبة LVGL وخط Alexandria", "Tabaqa Screen " VERSION "\nMade with LVGL and the Alexandria font")); lv_obj_set_width(t, 248); }
 
 // --- frame
