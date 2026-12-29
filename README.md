@@ -19,7 +19,7 @@
 
 **ما ستفقده من واجهة Creality:** السحابة والفحص الذاتي. وتستطيع فتح واجهتها في أي وقت من صفحة الإعدادات.
 
-**التثبيت:** والطابعة واقفة عن الطباعة، ومن جهاز فيه Linux:
+**التثبيت:** نزّل الملف المضغوط من صفحة Releases وفكّه. ثم، والطابعة واقفة عن الطباعة، ومن جهاز فيه Linux:
 
     HOST=192.168.1.50 tools/install.sh           # عنوان طابعتك
     HOST=192.168.1.50 tools/install.sh remove    # الإزالة وإرجاع واجهة Creality
@@ -34,7 +34,7 @@
 
 **You need** a rooted Ender-3 V3 KE with Moonraker. **You lose** Creality's cloud and self-test pages; its interface can still be opened from the settings page.
 
-**Installing**, while the printer is not printing, from a Linux computer:
+**Installing.** Download the archive from Releases and unpack it. Then, while the printer is not printing, from a Linux computer:
 
     HOST=192.168.1.50 tools/install.sh           # your printer's address
     HOST=192.168.1.50 tools/install.sh remove    # takes it off and gives the screen back to Creality
