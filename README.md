@@ -29,7 +29,9 @@
 
 **ما ستفقده من واجهة Creality:** السحابة والفحص الذاتي. وتستطيع فتح واجهتها في أي وقت من صفحة الإعدادات.
 
-**التثبيت:** نزّل الملف المضغوط من صفحة Releases وفكّه. ثم، والطابعة واقفة عن الطباعة، ومن جهاز فيه Linux:
+**التثبيت من الجوال (الأسهل):** ثبّت [تطبيق طبقة لأندرويد](https://github.com/Saleh123990/tabaqa-android/releases)، ثم الإعدادات، ثم «شاشة الطابعة». يجد الطابعة وحده أو تكتب عنوان IP، ويثبّت الواجهة أو يزيلها. فعّل Root من شاشة الطابعة أولا.
+
+**التثبيت من الكمبيوتر:** نزّل الملف المضغوط من صفحة Releases وفكّه. ثم، والطابعة واقفة عن الطباعة، ومن جهاز فيه Linux:
 
     HOST=192.168.1.50 tools/install.sh           # عنوان طابعتك
     HOST=192.168.1.50 tools/install.sh remove    # الإزالة وإرجاع واجهة Creality
@@ -44,7 +46,9 @@
 
 **You need** a rooted Ender-3 V3 KE with Moonraker. **You lose** Creality's cloud and self-test pages; its interface can still be opened from the settings page.
 
-**Installing.** Download the archive from Releases and unpack it. Then, while the printer is not printing, from a Linux computer:
+**From a phone (easiest).** Install the [Tabaqa app for Android](https://github.com/Saleh123990/tabaqa-android/releases), then Settings, "The printer's screen". It finds the printer or takes a typed IP address, and installs or removes the interface. Turn on Root on the printer first.
+
+**From a computer.** Download the archive from Releases and unpack it. Then, while the printer is not printing, from a Linux computer:
 
     HOST=192.168.1.50 tools/install.sh           # your printer's address
     HOST=192.168.1.50 tools/install.sh remove    # takes it off and gives the screen back to Creality
@@ -60,8 +64,9 @@ It adds `/usr/data/tabaqa-screen` and `/etc/init.d/S99tabaqa`. None of Creality'
     python3 -m venv venv && venv/bin/pip install ziglang==0.17.1 pillow fonttools
     venv/bin/python tools/build.py pc      # for this computer, with sanitizers
     venv/bin/python tools/build.py ke      # out/tabaqa-screen, one static file for the printer
+    tools/bundle.py                        # packs it for tools/install.sh and the app; test/setup.sh tests the installer
 
-`test/wifi.py` tries the Wi-Fi pages against a pretend wpa_supplicant. `test/actions.py` presses every button against a pretend printer and compares the exact G-code. They use `tools/fake_printer.py` of the Tabaqa Android app, looked for in `~/Projects/printer-app`; that app is not published yet.
+`test/wifi.py` tries the Wi-Fi pages against a pretend wpa_supplicant. `test/actions.py` presses every button against a pretend printer and compares the exact G-code. They use `tools/fake_printer.py` of the Tabaqa Android app, looked for in `~/Projects/printer-app`: https://github.com/Saleh123990/tabaqa-android
 
 ## الرخصة / Licence
 
