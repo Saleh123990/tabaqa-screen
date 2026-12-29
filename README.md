@@ -6,8 +6,8 @@
 ![](docs/screens.png)
 
 > [!WARNING]
-> **نسخة أولى.** جُرّبت على طابعة Ender-3 V3 KE واحدة فقط (نظام 1.1.0.17). خذ نسخة احتياطية من إعداداتك قبل التثبيت.
-> **An early version.** Tried on a single Ender-3 V3 KE (firmware 1.1.0.17). Back up your settings before you install it.
+> **نسخة أولى.** جُرّبت على طابعة Ender-3 V3 KE واحدة فقط (نظام 1.1.0.17)، وطبعت بها قطعة كاملة. خذ نسخة احتياطية من إعداداتك قبل التثبيت.
+> **An early version.** Tried on a single Ender-3 V3 KE (firmware 1.1.0.17), with one small print from start to finish. Back up your settings before you install it.
 
 ## بالعربية
 
