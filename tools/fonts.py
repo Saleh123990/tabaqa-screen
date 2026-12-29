@@ -35,4 +35,5 @@ for name, size, w, digits in (("small", 13, 500, 0), ("body", 16, 500, 0), ("bol
     p = R / f"build/{name}.ttf"; f.save(p)
     r = ["-r", "0x25,0x2D,0x2E,0x30-0x3A,0x2013"] if digits else ["-r", "0x20-0x7E,0xA0-0xFF,0x2013,0x2026,0x60C,0x61B,0x61F,0x621-0x63A,0x640-0x64A,0x660-0x669," + ",".join(hex(c) for c in add)]
     subprocess.run(["npx", "-y", "lv_font_conv", "--font", p, *r, "--size", str(size), "--bpp", "4", "--format", "lvgl", "--no-compress", "--lv-include", "lvgl.h", "--force-fast-kern-format", "-o", R / f"src/font_{name}.c", "--lv-font-name", f"font_{name}", *([] if digits else ["--lv-fallback", "lv_font_montserrat_16" if size < 20 else "lv_font_montserrat_22"])], check=True)
+    c = R / f"src/font_{name}.c"; c.write_text(c.read_text().replace(f"{R}/", "")) # its first comment repeats the command, paths and all
     print(name, "missing", missing)
