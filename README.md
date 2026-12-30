@@ -68,6 +68,12 @@ It adds `/usr/data/tabaqa-screen` and `/etc/init.d/S99tabaqa`. None of Creality'
 
 `test/wifi.py` tries the Wi-Fi pages against a pretend wpa_supplicant. `test/actions.py` presses every button against a pretend printer and compares the exact G-code. They use `tools/fake_printer.py` of the Tabaqa Android app, looked for in `~/Projects/printer-app`: https://github.com/Saleh123990/tabaqa-android
 
+## من صنعه / Credits
+
+صنع هذا البرنامج صالح (Saleh123990) بالتعاون مع Claude، نموذج الذكاء الاصطناعي من شركة Anthropic. الفكرة والقرارات والتجربة لصالح، والكود كُتب بمساعدة Claude. المشروع مستقل، وليس منتجا من Anthropic ولا معتمدا منها.
+
+Made by Saleh (Saleh123990) together with Claude, Anthropic's AI model. The idea, the decisions and the testing are Saleh's; the code was written with Claude's help. This is an independent project, not a product of Anthropic and not endorsed by it.
+
 ## الرخصة / Licence
 
 GPL-3.0-or-later. Contains LVGL and cJSON (MIT), musl (MIT), the Alexandria font and Font Awesome Free icons (SIL OFL): see `THIRD-PARTY.txt`. No code or artwork comes from other printer interfaces.
